@@ -1,0 +1,6 @@
+# Podaci se ne verzioniraju: ulazni izvještaji, izlazi i arhiva
+# (ARTRONIC_BAZA PODATAKA.xlsx sadrži korisnička imena i lozinke)
+*.xlsx
+*.xls
+arhiva/
+~$*

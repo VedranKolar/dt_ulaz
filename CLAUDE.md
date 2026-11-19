@@ -1,0 +1,61 @@
+# DT_ulaz – radna mapa (Digitalni tahograf d.o.o.)
+
+Ovo je jedina radna mapa za Claude sesije. Sesije se uvijek pokreću odavde, da memorija i ove upute vrijede svaki put.
+Jezik rada: hrvatski.
+
+## Pravila
+- Ulazne datoteke se ne mijenjaju ni ne prepisuju. Jedina iznimka: `dt_mail_izvjestaji.ps1` i Power Automate flow „DT ulaz” smiju zamijeniti S1/S2 izvještaj novijim (prethodna verzija ide u `arhiva/`).
+- Iz `ARTRONIC_BAZA PODATAKA.xlsx` čita se samo list `SkyTrack_Korisnici`, BEZ stupaca USERNAME i PASSWORD. Ti se podaci ne ispisuju i ne šalju nikamo.
+- Izlazi nose datum u nazivu (`_GGGG-MM-DD`). Nova verzija istog dana zamjenjuje staru; ne raditi `_v2`, `_v3`, „kopija”, „backup”.
+- Ništa se ne briše bez izričite potvrde; staro ide u `arhiva/`.
+- Excel izlazi u stilu tvrtke (skill `dt-excel-brand`: navy 172C56, crvena C12737).
+- Izvan ove mape se ništa ne dira. Posebno: dijeljene mape `DT Razine - …` su timske, a „PPV Dashboard S1+S2” (mapa `..\PPV_ulaz`, njegov artefakt i zakazani zadatak) koriste i kolege (Ozren, Josipa).
+
+## Pojmovi
+- **S1 / S2** – dva SkyTrack/ChaSK servera (chask.dtgps.hr = S1, chask2.dtgps.hr = S2). Svaki izvještaj postoji po serveru, sufiks `S1` / `S2` u nazivu datoteke.
+- **Tvrtka** = OIB + server. Ista tvrtka može biti na oba servera.
+- **Paketi vozila** (iz stupca Opis): DTD, DTD LIVE, Basic, Basic + Tacho, Professional, Professional + Tacho, Trailer.
+- **Obavezni izvještaji po paketu** (definirano u `skripte/dt_priprema.py`, rječnik `OBAVEZNI`):
+
+  | Paket | Greške | Tjedni | Rokovi | Napredna | Analiza |
+  |---|:-:|:-:|:-:|:-:|:-:|
+  | DTD | ✓ | ✓ | | | |
+  | DTD LIVE | ✓ | ✓ | ✓ | | |
+  | Basic | | | ✓ | ✓ | |
+  | Basic + Tacho | ✓ | ✓ | ✓ | ✓ | |
+  | Professional | | | ✓ | ✓ | ✓ |
+  | Professional + Tacho | ✓ | ✓ | ✓ | ✓ | ✓ |
+  | Trailer | | | ✓ | ✓ | |
+
+- **Datum izvještaja** = kad je stigao na mail (vrijeme datoteke), bez obzira na datum u naslovu Excela.
+- **Naziv vozila** upisujemo mi u SkyTrack; **Registracija** i VIN u „Izvještaju vozila prema tahografu” su ono što je upisano u tahograf pri baždarenju. Uspoređuju se bez razmaka, kvačica i napomena.
+- **Datum ugradnje** = prvi datum u Opisu vozila. Datum iza „isp.” / „ispr.” je ispravak stare ugradnje, ne ugradnja; ako prije njega nema datuma, vozilo je stara ugradnja bez datuma.
+- **PPV** = Pregled postavki vozila. **SCP** = konekcije kartica tvrtke (Card Hotel). **PAD** = Power Automate Desktop. **NRCP** = registar licencija prijevoznika.
+
+## Što je u mapi
+
+### Ulaz (korijen mape, samo se čita, nazivi su stalni)
+- Izvještaji po serveru (S1 i S2):
+  `Pregled_postavki_vozila`, `Pregled_automatskog_izvještavanja`, `Pregled_svojstava_vozača`,
+  `Greske_preuzimanja_tahograf_podataka`, `Pregled_stanja_preuzimanja_tahograf_podataka`,
+  `Izvjestaj_vozila_prema_tahografu_`, `Trenutni_status_SCP_konekcija_`.
+- Ostali izvori: `Sifrarnik_poslovnih_partnera.xlsx`, `TABLICA CARD HOTEL_automatsko.xlsx`, `ARTRONIC_BAZA PODATAKA.xlsx`, `Komercijalisti.xls`, `Live_Taho_PAD.xlsx`.
+- `DT_nazivi_tvrtki_*.xlsx` – referentna tablica naziva; `dt_priprema.py` iz nje čita ručne ispravke i isključenja. Važeća je najnovija.
+
+### Kako izvještaji stižu
+- Power Automate cloud flow „DT ulaz” (objavljen 16. 11. 2026.) – čim mail s izvještajem stigne u Outlook mapu `DT_flow`, sprema privitak ovamo pod stalnim nazivom, a prethodnu verziju kopira u `arhiva/` (samo zadnja). Radi bez upaljenog laptopa.
+- `skripte/dt_mail_izvjestaji.ps1` (`-Proba`, `-Dana N`) – isto to s laptopa: iz pošte (evidencija@…, Microsoft Graph) preuzima najnovije S1/S2 izvještaje.
+
+### Skripte (`skripte/`)
+- `dt_priprema.py <mapa DT_ulaz> -o dt_podaci.json` – spaja sve izvore po tvrtki (OIB).
+- `dt_nazivi.py <mapa DT_ulaz> -o DT_nazivi_tvrtki_GGGG-MM-DD.xlsx` – referentna tablica naziva + ručni ispravci.
+- `dt_tablica.py dt_podaci.json DT_spojeno.xlsx` – Excel: Sažetak, Tvrtke, Nedostaje izvještaj, Nespojeno.
+- `dt_dashboard.py dt_podaci.json dt_predlozak.html index.html` – HTML dashboard „DT pregled tvrtki”.
+- `dt_dnevno.ps1` (`-BezPoruke`) – cijeli niz redom (pošta → priprema → tablica → dashboard) i prozor s porukom koliko je nespojeno.
+- `dt_objava_provjera.py` (`--objavljeno`) – provjera prije objave artefakta: log od danas i bez greške, `index.html` jednak predlošku s podacima, brojke nisu pale ispod 80 % zadnje objave; ispisuje datume izvještaja i označava stare.
+
+### Dnevni rad
+- 7:45 – Windows zakazani zadatak „DT dnevno” pokreće `dt_dnevno.ps1` i pokazuje prozor koliko je nespojeno.
+- oko 8:10 – Claude zakazani zadatak „DT pregled tvrtki – jutarnje osvježavanje” (`dt-pregled-tvrtki-osvjezavanje`, u aplikaciji pod Scheduled) ponovno pokreće niz, radi provjeru i objavljuje `index.html` na artefakt „DT pregled tvrtki”. Radi samo dok je laptop upaljen i Claude aplikacija otvorena; inače se pokrene čim se aplikacija otvori.
+- `dt_podaci.json`, `index.html`, `dt_dnevno.log` i `dt_objava.json` (brojke zadnje objave) nastaju u `%LOCALAPPDATA%\DT_ulaz`; `DT_spojeno_GGGG-MM-DD.xlsx` u ovoj mapi, a starije se premještaju u `arhiva/`.
+- Ručna objava artefakta: `dt_dnevno.ps1 -BezPoruke` → `dt_objava_provjera.py` → Artifact publish `index.html` na postojeći URL → `dt_objava_provjera.py --objavljeno`.
