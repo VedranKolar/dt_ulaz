@@ -4,3 +4,5 @@
 *.xls
 arhiva/
 ~$*
+__pycache__/
+*.pyc
