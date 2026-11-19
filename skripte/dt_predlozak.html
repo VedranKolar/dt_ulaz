@@ -232,7 +232,7 @@ function pregled(L){
   const srt=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
   const topG=L.filter(t=>t.ngr).sort((a,b)=>b.ngr-a.ngr).slice(0,12);
   const I=D.izvori, sd=n=>I[n]&&I[n].datum?Object.entries(I[n].datum).sort().map(([s,d])=>s+" "+d).join(" · "):"";
-  const izv=[["Pregled postavki",nf(I["Pregled postavki"].redova)+" vozila"],["Greške preuzimanja",sd("Greške preuzimanja")],["SCP konekcije",sd("SCP konekcije")],
+  const izv=[["Pregled postavki",nf(I["Pregled postavki"].redova)+" vozila"],["Greške preuzimanja",sd("Greške preuzimanja")],["SCP konekcije",sd("SCP konekcije")+(I["SCP konekcije"].izvor?" ("+[...new Set(Object.values(I["SCP konekcije"].izvor))].join(", ")+")":"")],
     ["Pregled automatike",sd("Pregled automatike")],["Izvještaj prema tahografu",sd("Izvještaj prema tahografu")],["Stanje preuzimanja",sd("Stanje preuzimanja")],
     ["Svojstva vozača",nf(I["Svojstva vozača"].redova)+" redova"],["Šifrarnik",nf(I["Šifrarnik"].redova)+" partnera"],["Komercijalisti",I["Komercijalisti"]&&I["Komercijalisti"].redova?nf(I["Komercijalisti"].redova)+" šifri":"nema tablice"],
     ["Card Hotel",I["Card Hotel"]?nf(I["Card Hotel"].redova)+" slotova":"nema"],["Artronic",I["Artronic"]?nf(I["Artronic"].redova)+" korisnika":"nema"]];

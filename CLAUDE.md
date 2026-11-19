@@ -48,7 +48,7 @@ Jezik rada: hrvatski.
 - `skripte/dt_mail_izvjestaji.ps1` (`-Proba`, `-Dana N`) – isto to s laptopa: iz pošte (evidencija@…, Microsoft Graph) preuzima najnovije S1/S2 izvještaje.
 
 ### Skripte (`skripte/`)
-- `dt_priprema.py <mapa DT_ulaz> -o dt_podaci.json` – spaja sve izvore po tvrtki (OIB).
+- `dt_priprema.py <mapa DT_ulaz> -o dt_podaci.json` – spaja sve izvore po tvrtki (OIB). SCP konekcije čita izravno s ChaSK admin portala (Taho → Kartični hoteli, samo čitanje; prijava šifrirano u `%LOCALAPPDATA%\DT_ulaz\chask_prijava.xml`), OIB uzima iz izvještaja po nazivu tvrtke; ako portal nije dostupan, čita izvještaj `Trenutni_status_SCP_konekcija_`.
 - `dt_nazivi.py <mapa DT_ulaz> -o DT_nazivi_tvrtki_GGGG-MM-DD.xlsx` – referentna tablica naziva + ručni ispravci.
 - `dt_tablica.py dt_podaci.json DT_spojeno.xlsx` – Excel: Sažetak, Tvrtke, Nedostaje izvještaj, Nespojeno.
 - `dt_dashboard.py dt_podaci.json dt_predlozak.html index.html` – HTML dashboard „DT pregled tvrtki”.

@@ -11,6 +11,10 @@ Redoslijed spajanja naziva: točan naziv -> bez interpunkcije i kvačica -> bez 
 
 Upotreba:  python dt_priprema.py <mapa DT_ulaz> -o dt_podaci.json
 
+SCP konekcije se čitaju izravno s ChaSK admin portala (Taho -> Kartični hoteli, samo čitanje); prijava je u
+%LOCALAPPDATA%/DT_ulaz/chask_prijava.xml ili u varijablama CHASK_USER / CHASK_PASSWORD. Ako portal nije dostupan, čita se
+izvještaj "Trenutni status SCP konekcija". Varijabla DT_SCP_BEZ_PORTALA=1 preskače portal.
+
 Izvori (S1 i S2 gdje postoje): Pregled postavki vozila, Greške preuzimanja, Izvještaj vozila prema
 tahografu, Pregled automatskog izvještavanja, Pregled svojstava vozača, Trenutni status SCP konekcija,
 Pregled stanja preuzimanja, Šifrarnik poslovnih partnera, TABLICA CARD HOTEL, ARTRONIC (samo list
@@ -94,6 +98,36 @@ def tablica(put, kljuc, list_=0, sirovo=False):
         if not any(s) or s[0].startswith("www.") or s[0] == "UKUPNO": continue
         out.append(dict(zip(zag, r if sirovo else s)))
     return naslov, out
+
+# ---------- Kartični hoteli izravno s ChaSK admin portala (svježije od izvještaja "Trenutni status SCP konekcija"; samo čitanje)
+CHASK = {"S1": "https://chask.dtgps.hr", "S2": "https://chask2.dtgps.hr"}
+def _chask_prijava():
+    """(korisnik, lozinka) iz varijabli okruženja CHASK_USER / CHASK_PASSWORD ili iz %LOCALAPPDATA%/DT_ulaz/chask_prijava.xml
+    (PowerShell Export-Clixml, lozinka šifrirana za ovog Windows korisnika). Lozinka se nigdje ne ispisuje."""
+    if os.environ.get("CHASK_USER") and os.environ.get("CHASK_PASSWORD"): return os.environ["CHASK_USER"], os.environ["CHASK_PASSWORD"]
+    import ctypes, ctypes.wintypes as w
+    b = open(os.path.join(os.environ["LOCALAPPDATA"], "DT_ulaz", "chask_prijava.xml"), "rb").read()
+    x = b.decode("utf-16") if b[:2] in (bytes([255, 254]), bytes([254, 255])) else b.decode("utf-8-sig")
+    kor = re.search(r'<S N="UserName">(.*?)</S>', x).group(1); raw = bytes.fromhex(re.search(r'<SS N="Password">([0-9a-fA-F]+)</SS>', x).group(1))
+    class Blob(ctypes.Structure): _fields_ = [("n", w.DWORD), ("p", ctypes.POINTER(ctypes.c_char))]
+    ul, iz = Blob(len(raw), ctypes.create_string_buffer(raw, len(raw))), Blob()
+    if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(ul), None, None, None, None, 0, ctypes.byref(iz)): raise OSError("prijava se ne može dešifrirati")
+    try: return kor, ctypes.string_at(iz.p, iz.n).decode("utf-16-le")
+    finally: ctypes.windll.kernel32.LocalFree(iz.p)
+def chask_hoteli(s):
+    """[(tvrtka, hotel, utor)] s portala za server s; None ako portal nije dostupan (tada se čita izvještaj)."""
+    import urllib.request
+    try:
+        kor, loz = _chask_prijava()
+        def zovi(put, tijelo=None, token=None):
+            z = urllib.request.Request(CHASK[s] + "/api/v1" + put, data=json.dumps(tijelo).encode() if tijelo else None,
+                                       headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + token} if token else {})})
+            return json.load(urllib.request.urlopen(z, timeout=30))["data"]
+        d = zovi("/admin/tacho/hotels", token=zovi("/auth/admin/login", {"username": kor, "password": loz})["session_token"])
+        out = [(str((x.get("company") or {}).get("name") or "").strip(), str(h.get("place") or "").strip(), str(x.get("slot"))) for h in d["hotels"] for x in h.get("slots") or []]
+        return out or None
+    except Exception as e:
+        print(f"SCP {s}: portal nije dostupan ({type(e).__name__}), čitam izvještaj", file=sys.stderr); return None
 
 def par(mapa, uzorak):
     out = {}
@@ -427,14 +461,28 @@ def glavno(mapa, danas):
             if kako == "naziv bez oznake LIVE/GPS": n_ozn += 1
             T_[k]["voz"].append([str(r["Ime i prezime"] or "").strip(), d10(r.get("Istek kartice"))]); T_[k]["n_gvz"].add(g)
     izvori["Svojstva vozača"] = {"redova": n, "arhiva": arh, "bez_oznake": n_ozn}
-    # ---------- SCP (po OIB-u; konekcija ide na stavku istog servera, ako postoji)
-    n = 0
-    for s, f in par(mapa, "Trenutni_status_SCP*.xlsx").items():
-        nas, rows = tablica(f, "Tvrtka")
-        izvori.setdefault("SCP konekcije", {"redova": 0, "datum": {}})["datum"][s] = stiglo(f)
-        for r in rows:
-            n += 1; o = oib_cisti(r["OIB"])
-            for k in ([f"{o}|{s}"] if f"{o}|{s}" in T_ else po_oibu.get(o, [])): T_[k]["scp"].append([s, r["Korisnik"], r["Slot"]])
+    # ---------- SCP: kartični hoteli izravno s ChaSK portala; ako portal nije dostupan, iz izvještaja "Trenutni status SCP konekcija".
+    # Portal nema OIB, pa se OIB uzima iz izvještaja po nazivu tvrtke, a tvrtka koje u izvještaju još nema spaja se po nazivu.
+    # Konekcija ide na stavku istog servera, ako postoji.
+    n = 0; scp_dat = par(mapa, "Trenutni_status_SCP*.xlsx"); izvori["SCP konekcije"] = {"redova": 0, "datum": {}, "izvor": {}, "bez_tvrtke": 0}
+    for s in sorted(set(scp_dat) | set(CHASK)):
+        rows = tablica(scp_dat[s], "Tvrtka")[1] if s in scp_dat else []
+        oib_naz = {norm(r["Tvrtka"]): oib_cisti(r["OIB"]) for r in rows}
+        portal = None if os.environ.get("DT_SCP_BEZ_PORTALA") else chask_hoteli(s)
+        if portal is not None:
+            red = [(ime, oib_naz.get(norm(ime), ""), hotel, slot) for ime, hotel, slot in portal]
+            izvori["SCP konekcije"]["datum"][s] = dt.datetime.now().strftime("%d.%m.%Y %H:%M"); izvori["SCP konekcije"]["izvor"][s] = "portal"
+        elif rows:
+            red = [(r["Tvrtka"], oib_cisti(r["OIB"]), r["Korisnik"], r["Slot"]) for r in rows]
+            izvori["SCP konekcije"]["datum"][s] = stiglo(scp_dat[s]); izvori["SCP konekcije"]["izvor"][s] = "izvještaj"
+        else: continue
+        for ime, o, hotel, slot in red:
+            n += 1
+            kljucevi = ([f"{o}|{s}"] if f"{o}|{s}" in T_ else po_oibu.get(o, [])) if o else []
+            if not kljucevi and portal is not None and norm(ime) not in oib_naz:   # samo tvrtka koje u izvještaju još nema
+                k = po_nazivu(s, ime)[0]; kljucevi = [k] if k else []
+                if not kljucevi: izvori["SCP konekcije"]["bez_tvrtke"] += 1
+            for k in kljucevi: T_[k]["scp"].append([s, hotel, slot])
     izvori["SCP konekcije"]["redova"] = n
     # ---------- Card Hotel i Artronic (po OIB-u; vide se na stavkama oba servera). Artronic: bez korisničkih imena i lozinki.
     def po_oib_izvoru(vrsta, o, ime):
