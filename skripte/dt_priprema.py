@@ -146,6 +146,7 @@ def sati(v):
     m = re.match(r"(?:(\d+) days?, )?(\d+):(\d+)", str(v or "")); 
     return round(int(m.group(1) or 0) * 24 + int(m.group(2)) + int(m.group(3)) / 60, 1) if m else 0
 
+RE_ODLAZI = re.compile(r"^AAA?_\s*(TREBA SKINUTI|PRIVREMENI PREKID)", re.I)   # oznaka u stupcu Tvrtka: klijent odlazi ili je u prekidu
 RE_ISKLJ = re.compile(r"nema ure[đd]aja|makni|interna tvrtka", re.I)
 RE_OIB = re.compile(r"\b(?:[A-Z]{2})?\d{8,11}\b")
 VRSTA = {"Automatski izvještaji (Opis)": "A", "Vozači (grupa vozača)": "V", "Card Hotel": "C", "Artronic": "R"}
@@ -269,9 +270,14 @@ def glavno(mapa, danas):
             if not d.get("IMEI"): continue
             g, o = d["Grupa vozila"], oib_cisti(d["OIB tvrtke"])
             kat = kategorija(g)
-            if kat == "Klijent" and re.match(r"^AAA?_", d["Tvrtka"].upper()): kat = "Interno"   # npr. Tvrtka = AA_TREBA SKINUTI UREĐAJE
-            v = {"s": s, "g": g, "v": d["Vozilo"], "t": d["Tvrtka"], "oib": o if oib_ok(o) else "", "kat": kat,
-                 "p": "-" if kat in ("Skladište", "Interno") else paket(d["Opis vozila"], d["Vrsta uređaja"], d["Tip vozila"], g, d["Tvrtka"]),
+            ozn = ""
+            if kat == "Klijent" and re.match(r"^AAA?_", d["Tvrtka"].upper()):
+                # grupa je pravi klijent, a u Tvrtki je AA_ oznaka. "Treba skinuti uređaje" i "privremeni prekid" ostaju uz tvrtku (po grupi vozila)
+                # s oznakom; ne broje se u aktivna vozila i nemaju paket. Ostale AA_ oznake (testiranje, arhiva) se ne prikazuju.
+                if RE_ODLAZI.match(d["Tvrtka"]): kat, ozn = "Odlazi", re.sub(r"^AAA?_\s*", "", d["Tvrtka"]).strip().lower()
+                else: kat = "Interno"
+            v = {"s": s, "g": g, "v": d["Vozilo"], "t": "" if kat == "Odlazi" else d["Tvrtka"], "oib": o if oib_ok(o) else "", "kat": kat, "ozn": ozn,
+                 "p": "-" if kat in ("Skladište", "Interno", "Odlazi") else paket(d["Opis vozila"], d["Vrsta uređaja"], d["Tip vozila"], g, d["Tvrtka"]),
                  "u": d["Vrsta uređaja"] or "NIJE SE JAVIO", "st": "Demontirano" if d["IMEI"].upper().endswith("X") else ("Aktivno" if d["Aktivno"] == "Da" else "Neaktivno"),
                  "par": partner(d["Opis vozila"]), "op": d["Opis vozila"].replace("\n", "; ")[:110], "du": datum_ugradnje(d["Opis vozila"]),
                  "mail": mailovi(d.get("E-Mail tvrtke"), d.get("Adresa tvrtke")),      # pravi mail je u stupcu pored; dtd@ u "E-Mail tvrtke" znači uslugu SoTah
@@ -330,7 +336,7 @@ def glavno(mapa, danas):
     # ---------- tvrtke
     T_, po_oibu = {}, collections.defaultdict(list)
     for v in voz:
-        if v["kat"] not in ("Klijent", "IOS", "Skladište"): continue      # ostale AA_ grupe se ne prikazuju
+        if v["kat"] not in ("Klijent", "IOS", "Skladište", "Odlazi"): continue      # ostale AA_ grupe se ne prikazuju
         if v["k"] not in T_:
             T_[v["k"]] = {"k": v["k"], "oib": v["o"], "s": v["s"], "naz": collections.Counter(), "grupe": set(), "v": [], "izv": set(), "izvm": set(), "rucni": 0, "voz": [], "kart": [], "scp": [],
                           "mail": set(), "sotah": False, "n_gvz": set(), "n_izv": {}, "n_ch": set(), "n_art": set()}
@@ -485,7 +491,9 @@ def glavno(mapa, danas):
         rg = alnum(v.get("th", {}).get("rg", ""))
         return 1 if rg and rg not in alnum(v["v"]) else 0
     for t in T_.values():
-        akt = [v for v in t["v"] if v["st"] == "Aktivno"]
+        akt = [v for v in t["v"] if v["st"] == "Aktivno" and v["kat"] != "Odlazi"]
+        odl = all(v["kat"] == "Odlazi" for v in t["v"])   # tvrtka ima samo vozila za skidanje / u prekidu
+        vk = [v for v in t["v"] if v["kat"] != "Odlazi"]   # vozila za skidanje / u prekidu ne ulaze u brojače problema
         pk = collections.Counter(v["p"] for v in akt)
         treba = sorted({x for p in pk for x in OBAVEZNI.get(p, [])}, key=[G, T, R, N, A].index)
         samo_ios = all(v["kat"] == "IOS" for v in t["v"]); stanje = all(v["kat"] == "Skladište" for v in t["v"])
@@ -516,7 +524,8 @@ def glavno(mapa, danas):
             "pu": "" if stanje or any(not v["du"] for v in t["v"]) else min(v["du"] for v in t["v"]), "nbd": sum(1 for v in t["v"] if not v["du"]),
             "nv": len(akt), "nuk": len(t["v"]), "pak": dict(pk), "ur": dict(collections.Counter(v["u"] for v in akt)),
             "par": sorted({v["par"] for v in t["v"] if v["par"]}), "ios": any(v["kat"] == "IOS" for v in t["v"]), "sios": samo_ios, "stanje": stanje,
-            "ngr": sum("gr" in v for v in t["v"]), "nbp": sum(1 for v in t["v"] if "sp" in v and v["sp"]["ok"] == 0), "nbo": sum(1 for v in t["v"] if v.get("th", {}).get("bez")),
+            "odl": odl, "nod": sum(1 for v in t["v"] if v["kat"] == "Odlazi"),
+            "ngr": sum("gr" in v for v in vk), "nbp": sum(1 for v in vk if "sp" in v and v["sp"]["ok"] == 0), "nbo": sum(1 for v in vk if v.get("th", {}).get("bez")),
             "izv": sorted(t["izv"]), "izvm": izvm, "ned": [] if samo_ios or stanje else [x for x in treba if x not in t["izv"] and x not in izvm], "rucni": t["rucni"],
             "kart": t["kart"], "kmin": min((k[3] for k in ak_k), default=None), "scp": t["scp"],
             "art": t.get("art"), "nvz": len(vz), "vz90": sum(1 for x in vz if x[1] and x[1] <= za90), "vzi": sum(1 for x in vz if x[1] and x[1] < dn), "voz": vz,
@@ -525,8 +534,8 @@ def glavno(mapa, danas):
                                          v.get("sp", {}).get("z", ""), v.get("sp", {}).get("ok", ""), v.get("sp", {}).get("zad", ""), v["du"],
                                          v.get("th", {}).get("kp", ""), v.get("th", {}).get("np", ""),
                                          v.get("th", {}).get("rg", ""), v.get("th", {}).get("vin", ""), v.get("th", {}).get("mm", ""), marka_po_vinu(v.get("th", {}).get("vin", "")),
-                                         reg_razlicita(v), v["pu"], v["gd"], v["g90"]] for v in t["v"]],
-            "nrr": sum(reg_razlicita(v) for v in t["v"]), "ng90": sum(v["g90"] for v in t["v"]), "npu": sum(v["pu"] for v in t["v"]),
+                                         reg_razlicita(v), v["pu"], v["gd"], v["g90"], v["ozn"]] for v in t["v"]],
+            "nrr": sum(reg_razlicita(v) for v in vk), "ng90": sum(v["g90"] for v in vk), "npu": sum(v["pu"] for v in vk),
         })
     # novi klijent se gleda po OIB-u preko oba servera: prva ugradnja je najraniji datum, a prazna je ako ijedno vozilo nema datum
     pu = {}
@@ -539,15 +548,16 @@ def glavno(mapa, danas):
     return {"danas": dn, "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
             "vstupci": VC + ["kod", "primitak", "kontakt_h", "zadnje_preuz", "istek_bazd", "bez_ocitanja", "zahtjeva", "procesirano", "zadnje_proc", "datum_ugradnje", "kartica_poduzeca", "naziv_poduzeca",
                         "registracija", "vin", "marka_model", "marka_po_vinu", "reg_razlicita",
-                        "preuzimanje_prije_ugradnje", "greska_dana", "greska_90"]}
+                        "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka"]}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("mapa"); ap.add_argument("-o", "--izlaz", default="dt_podaci.json"); ap.add_argument("--danas", default="")
     a = ap.parse_args()
     D = glavno(a.mapa, dt.date.fromisoformat(a.danas) if a.danas else dt.date.today())
     json.dump(D, open(a.izlaz, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    T_ = [t for t in D["tvrtke"] if not t["stanje"]]
-    print("stavki (klijenti+IOS)", len(T_), "| na oba servera", sum(t["oba"] for t in T_), "| stanje grupa", len(D["tvrtke"]) - len(T_), "| aktivnih vozila", sum(t["nv"] for t in T_))
+    T_ = [t for t in D["tvrtke"] if not t["stanje"] and not t["odl"]]
+    print("stavki (klijenti+IOS)", len(T_), "| na oba servera", sum(t["oba"] for t in T_), "| stanje grupa", sum(t["stanje"] for t in D["tvrtke"]), "| aktivnih vozila", sum(t["nv"] for t in T_))
+    print("za skidanje / prekid: vozila", sum(t["nod"] for t in D["tvrtke"]), "| tvrtki", sum(1 for t in D["tvrtke"] if t["nod"]), "| od toga samo s takvim vozilima", sum(t["odl"] for t in D["tvrtke"]))
     print("u greškama", sum(t["ngr"] for t in T_), "| bez procesiranog", sum(t["nbp"] for t in T_), "| bez obaveznog izvj.", sum(bool(t["ned"]) for t in T_),
           "| vozača", sum(t["nvz"] for t in T_), "| vozačke kartice <=90", sum(t["vz90"] for t in T_))
     print("kartice tvrtki: istekle", sum(1 for t in T_ if t["kmin"] is not None and t["kmin"] < 0), "<=30", sum(1 for t in T_ if t["kmin"] is not None and 0 <= t["kmin"] <= 30),

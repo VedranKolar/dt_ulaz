@@ -6,7 +6,8 @@ from openpyxl import Workbook
 from openpyxl.styles import PatternFill,Font,Alignment
 from openpyxl.utils import get_column_letter as L
 D=json.load(open(sys.argv[1],encoding='utf-8'))
-T=[t for t in D['tvrtke'] if not t['stanje']]
+TS=[t for t in D['tvrtke'] if not t['stanje']]            # list Tvrtke: i tvrtke koje imaju samo vozila za skidanje / u prekidu
+T=[t for t in TS if not t.get('odl')]                     # pokazatelji u Sažetku: bez njih
 dat=lambda s: dt.date.fromisoformat(s) if s else None
 wb=Workbook()
 HF=PatternFill('solid',fgColor='1F3864'); HFont=Font(bold=True,color='FFFFFF')
@@ -27,16 +28,16 @@ kpi=[('Tvrtki (OIB + server)',len(T)),('Od toga stavki tvrtki koje su na oba ser
      ('Tvrtki kojima nedostaje obavezni izvještaj',sum(bool(t['ned']) for t in T)),('Vozača',sum(t['nvz'] for t in T)),
      ('Vozačkih kartica s istekom ≤ 90 dana',sum(t['vz90'] for t in T)),('Tvrtki s isteklom karticom tvrtke',sum(1 for t in T if t['kmin'] is not None and t['kmin']<0)),
      ('Tvrtki s karticom tvrtke ≤ 30 dana',sum(1 for t in T if t['kmin'] is not None and 0<=t['kmin']<=30)),
-     ('Nespojenih naziva (za ručni ispravak)',len(D['nespojeno']))]
+     ('Vozila za skidanje uređaja ili u prekidu',sum(t.get('nod',0) for t in TS)),('Nespojenih naziva (za ručni ispravak)',len(D['nespojeno']))]
 ws['A1']='DT spojeni podaci S1+S2 — stanje '+dt.date.fromisoformat(D['danas']).strftime('%d.%m.%Y.'); ws['A1'].font=Font(bold=True,size=14)
 tab(ws,['Pokazatelj','Ukupno','S1','S2'],[],[46,14,14,14],r0=3)
-def ps(f,s): return f([t for t in T if t['srv'][0]==s])
+def ps(f,s,X=None): return f([t for t in (T if X is None else X) if t['srv'][0]==s])
 fs=[lambda X:len(X),lambda X:sum(t['oba'] for t in X),lambda X:sum(t['nv'] for t in X),lambda X:sum(t['ngr'] for t in X),lambda X:sum(t['nbp'] for t in X),
     lambda X:sum(bool(t['ned']) for t in X),lambda X:sum(t['nvz'] for t in X),lambda X:sum(t['vz90'] for t in X),
-    lambda X:sum(1 for t in X if t['kmin'] is not None and t['kmin']<0),lambda X:sum(1 for t in X if t['kmin'] is not None and 0<=t['kmin']<=30)]
+    lambda X:sum(1 for t in X if t['kmin'] is not None and t['kmin']<0),lambda X:sum(1 for t in X if t['kmin'] is not None and 0<=t['kmin']<=30),lambda X:sum(t.get('nod',0) for t in X)]
 for i,(n,v) in enumerate(kpi):
     ws.cell(4+i,1,n); ws.cell(4+i,2,v)
-    if i<len(fs): ws.cell(4+i,3,ps(fs[i],'S1')); ws.cell(4+i,4,ps(fs[i],'S2'))
+    if i<len(fs): X=TS if i==len(fs)-1 else None; ws.cell(4+i,3,ps(fs[i],'S1',X)); ws.cell(4+i,4,ps(fs[i],'S2',X))
     else:
         pass
 r0=4+len(kpi)+2
@@ -49,7 +50,7 @@ tab(ws,['Izvor','Redova','Datum S1','Datum S2'],iz,[46,14,24,24],r0=r0)
 # --- Tvrtke
 ZAG=['OIB','Tvrtka','Server','Na oba servera','Grupe vozila','Komercijalist','Grad','Šifra partnera','E-mail tvrtke','SoTah','Paketi (aktivna vozila)','Aktivnih vozila','Ukupno vozila',
  'U greškama preuzimanja','Bez procesiranog podatka','Nedostaje izvještaj','Greške','Tjedni','Rokovi','Napredna','Analiza','Uključeni izvještaji','Ručnih rasporeda (M:)',
- 'Kartica tvrtke (dana do isteka)','Hotel','SCP konekcija','Vozača','Vozačke kartice ≤ 90 dana','Prva ugradnja','Partner','IOS']
+ 'Kartica tvrtke (dana do isteka)','Hotel','SCP konekcija','Vozača','Vozačke kartice ≤ 90 dana','Prva ugradnja','Partner','IOS','Za skidanje / prekid (vozila)']
 IZ=['Greške','Tjedni','Rokovi','Napredna','Analiza']
 def red(t):
     s=t['sif'] or {}
@@ -59,12 +60,12 @@ def red(t):
     return [t['oib'] or None,t['naz'],t['srv'][0],'DA' if t['oba'] else None,', '.join(t['grupe']),s.get('kom') or None,s.get('grad') or None,s.get('sifra'),t['mail'] or None,
         'DA' if t['sotah'] else None,', '.join(f'{p} {n}' for p,n in sorted(t['pak'].items(),key=lambda x:-x[1])) or None,t['nv'],t['nuk'],t['ngr'],t['nbp'],
         ', '.join(t['ned']) or None,*st,', '.join(t['izv']) or None,t['rucni'],t['kmin'],hot,len(t['scp']),t['nvz'],t['vz90'],dat(t['pu']),', '.join(t['par']) or None,
-        'samo IOS' if t['sios'] else ('DA' if t['ios'] else None)]
-R=[red(t) for t in T]
-ws=wb.create_sheet('Tvrtke'); tab(ws,ZAG,R,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9])
+        'samo IOS' if t['sios'] else ('DA' if t['ios'] else None),t.get('nod') or None]
+R=[red(t) for t in TS]
+ws=wb.create_sheet('Tvrtke'); tab(ws,ZAG,R,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14])
 i=ZAG.index('Nedostaje izvještaj')
 ws=wb.create_sheet('Nedostaje izvještaj'); N=sorted([r for r in R if r[i]],key=lambda r:-r[11])
-tab(ws,ZAG,N,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9])
+tab(ws,ZAG,N,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14])
 ws=wb.create_sheet('Nespojeno')
 tab(ws,['Izvor','Server / OIB u izvoru','Naziv u izvoru','E-mail u izvještaju','Redova','Upisani ispravak','Napomena','Stanje'],
     [[e['izvor'],e['kljuc'],e['ime'],e['mail'] or None,e['n'],e['upis'] or None,e['nap'] or None,e['stanje'] or None] for e in sorted(D['nespojeno'],key=lambda e:(e['izvor'],-e['n']))],[28,18,46,34,8,34,40,44])

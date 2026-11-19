@@ -30,6 +30,7 @@ Jezik rada: hrvatski.
 - **Datum izvještaja** = kad je stigao na mail (vrijeme datoteke), bez obzira na datum u naslovu Excela.
 - **Naziv vozila** upisujemo mi u SkyTrack; **Registracija** i VIN u „Izvještaju vozila prema tahografu” su ono što je upisano u tahograf pri baždarenju. Uspoređuju se bez razmaka, kvačica i napomena.
 - **Datum ugradnje** = prvi datum u Opisu vozila. Datum iza „isp.” / „ispr.” je ispravak stare ugradnje, ne ugradnja; ako prije njega nema datuma, vozilo je stara ugradnja bez datuma.
+- **Za skidanje / privremeni prekid** – vozilo kojem je Grupa vozila pravi klijent, a u stupcu Tvrtka piše `AA_TREBA SKINUTI UREĐAJE` ili `AA_PRIVREMENI PREKID`. Ostaje uz tvrtku (po grupi vozila) s tom oznakom, ne broji se u aktivna vozila ni u brojače problema i nema paket. Tvrtka koja ima samo takva vozila vidi se na dashboardu samo pod filterom „Za skidanje / privremeni prekid” i „Sve grupe”. Ostale `AA_` oznake u Tvrtki (testiranje, arhiva) i čiste `AA_` grupe se ne prikazuju, osim `AA_STANJE` i `AA_…_IOS_…`.
 - **PPV** = Pregled postavki vozila. **SCP** = konekcije kartica tvrtke (Card Hotel). **PAD** = Power Automate Desktop. **NRCP** = registar licencija prijevoznika.
 
 ## Što je u mapi
