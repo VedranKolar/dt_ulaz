@@ -3,6 +3,8 @@
 *.xlsx
 *.xls
 arhiva/
+# kopija dashboarda za objavu artefakta (sadrži podatke o tvrtkama)
+/index.html
 ~$*
 __pycache__/
 *.pyc
