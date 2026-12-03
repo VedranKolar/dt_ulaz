@@ -9,7 +9,8 @@ Pokrece ga zakazani zadatak "DT dnevno" svaki dan u 7:45 (ako je racunalo tada u
 Izlazi:
   DT_ulaz\DT_spojeno_GGGG-MM-DD.xlsx      Excel; starije DT_spojeno_*.xlsx idu u arhiva\
   %LOCALAPPDATA%\DT_ulaz\dt_podaci.json   medurezultat
-  %LOCALAPPDATA%\DT_ulaz\index.html       dashboard (lokalna kopija; na claude.ai je objavljuje Claude zakazani zadatak oko 8:10)
+  %LOCALAPPDATA%\DT_ulaz\index.html       dashboard
+  DT_ulaz\index.html                      ista stranica, kopija za objavu (na claude.ai je objavljuje Claude zakazani zadatak oko 8:10)
   %LOCALAPPDATA%\DT_ulaz\dt_dnevno.log    zapis zadnjeg pokretanja
 
 Napomena: izvorni kod je namjerno bez hrvatskih znakova (Windows PowerShell 5.1 ih krivo cita).
@@ -25,6 +26,7 @@ $Rad     = Join-Path $env:LOCALAPPDATA 'DT_ulaz'
 if (-not (Test-Path $Rad)) { New-Item -ItemType Directory -Force $Rad | Out-Null }
 $Json  = Join-Path $Rad 'dt_podaci.json'
 $Index = Join-Path $Rad 'index.html'
+$Objava = Join-Path $Mapa 'index.html'
 $Log   = Join-Path $Rad 'dt_dnevno.log'
 $Danas = Get-Date -Format 'yyyy-MM-dd'
 $Excel = Join-Path $Mapa "DT_spojeno_$Danas.xlsx"
@@ -52,7 +54,9 @@ if ($ok) {
     Get-ChildItem -LiteralPath $Mapa -Filter 'DT_spojeno_*.xlsx' | Where-Object { $_.FullName -ne $Excel } |
         ForEach-Object { Move-Item -LiteralPath $_.FullName -Destination $arh -Force }
     [void](Korak 'Excel' { & $py (Join-Path $Skripte 'dt_tablica.py') $Json $Excel })
-    [void](Korak 'Dashboard' { & $py (Join-Path $Skripte 'dt_dashboard.py') $Json (Join-Path $Skripte 'dt_predlozak.html') $Index })
+    $dash = Korak 'Dashboard' { & $py (Join-Path $Skripte 'dt_dashboard.py') $Json (Join-Path $Skripte 'dt_predlozak.html') $Index }
+    # kopija za objavu: alat za objavu artefakta smije priloziti samo datoteke iz radne mape
+    if ($dash) { [void](Korak 'Kopija' { Copy-Item -LiteralPath $Index -Destination $Objava -Force -ErrorAction Stop; "index.html -> $Objava" }) }
 }
 
 # sazetak nespojenog iz dt_podaci.json

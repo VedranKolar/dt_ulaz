@@ -7,6 +7,7 @@
 Provjerava:
   - dt_dnevno.log je od danas i bez greške u koracima Priprema / Excel / Dashboard
   - index.html je točno dt_predlozak.html s ubačenim podacima (ništa drugo nije u stranici)
+  - index.html u radnoj mapi (kopija koja se objavljuje) je bajt po bajt ista ta stranica
   - broj tvrtki i aktivnih vozila nije pao ispod 80 % zadnje objavljenog
 Ispisuje i datume izvještaja; upozorava na one starije od jučer (ne zaustavlja objavu).
 Stanje zadnje objave: %LOCALAPPDATA%\\DT_ulaz\\dt_objava.json
@@ -17,7 +18,9 @@ RAD = os.path.join(os.environ["LOCALAPPDATA"], "DT_ulaz")
 INDEX = os.path.join(RAD, "index.html")
 LOG = os.path.join(RAD, "dt_dnevno.log")
 STANJE = os.path.join(RAD, "dt_objava.json")
-PRED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dt_predlozak.html")
+SKRIPTE = os.path.dirname(os.path.abspath(__file__))
+PRED = os.path.join(SKRIPTE, "dt_predlozak.html")
+KOPIJA = os.path.join(os.path.dirname(SKRIPTE), "index.html")   # objavljuje se ova datoteka (radna mapa)
 try: sys.stdout.reconfigure(encoding="utf-8")
 except Exception: pass
 
@@ -46,6 +49,12 @@ if not (novi.startswith(pre) and novi.endswith(post)):
 else:
     D = json.loads(novi[len(pre):len(novi) - len(post)].replace("<\\/", "</"))
     if D.get("danas") != danas.isoformat(): greske.append("podaci nisu od danas (danas = %s)" % D.get("danas"))
+
+# --- kopija za objavu u radnoj mapi mora biti ista kao provjerena stranica
+if not os.path.exists(KOPIJA):
+    greske.append("nema kopije za objavu: " + KOPIJA)
+elif open(KOPIJA, "rb").read() != open(INDEX, "rb").read():
+    greske.append("kopija za objavu (index.html u radnoj mapi) nije ista kao provjerena stranica")
 
 if D:
     brojke = {"tvrtki": len(D["tvrtke"]), "aktivnih_vozila": sum(t.get("nv", 0) for t in D["tvrtke"])}
