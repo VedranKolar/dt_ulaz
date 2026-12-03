@@ -11,6 +11,11 @@ Jezik rada: hrvatski.
 - Excel izlazi u stilu tvrtke (skill `dt-excel-brand`: navy 172C56, crvena C12737).
 - Izvan ove mape se ništa ne dira. Posebno: dijeljene mape `DT Razine - …` su timske, a „PPV Dashboard S1+S2” (mapa `..\PPV_ulaz`, njegov artefakt i zakazani zadatak) koriste i kolege (Ozren, Josipa).
 
+## Git
+- **Commit i PR bez pitanja** (Vedran, 3. 12. 2026.): kad je izmjena skripti ili uputa gotova i isprobana, Claude je commita na novoj grani (ne izravno na `main`), pusha i otvara pull request – bez traženja potvrde.
+- U commit idu samo datoteke koje je Claude u tom poslu mijenjao. Nepraćene datoteke koje su već u mapi (izvozi, podaci, tuđe skripte) ne dodaju se bez izričitog zahtjeva.
+- Spajanje PR-a u `main` radi Vedran.
+
 ## Pojmovi
 - **S1 / S2** – dva SkyTrack/ChaSK servera (chask.dtgps.hr = S1, chask2.dtgps.hr = S2). Svaki izvještaj postoji po serveru, sufiks `S1` / `S2` u nazivu datoteke.
 - **Tvrtka** = OIB + server. Ista tvrtka može biti na oba servera.
@@ -61,5 +66,5 @@ Jezik rada: hrvatski.
 - `dt_podaci.json`, `index.html`, `dt_dnevno.log` i `dt_objava.json` (brojke zadnje objave) nastaju u `%LOCALAPPDATA%\DT_ulaz`; `DT_spojeno_GGGG-MM-DD.xlsx` u ovoj mapi, a starije se premještaju u `arhiva/`.
 - **Objava je trajno odobrena** (Vedran, 20. 11. 2026.): kad god su podaci osvježeni i `dt_objava_provjera.py` završi sa „SMIJE SE OBJAVITI”, `index.html` se objavljuje na postojeći artefakt „DT pregled tvrtki” (https://claude.ai/artifact/8iqSjHzo4kS7KuuAjjEYYm) bez traženja potvrde – i u zakazanom zadatku i ručno. Artefakt je dijeljen samo unutar organizacije (vlasnik je Vedran); to je namjerno i ne prijavljuje se kao upozorenje. Ne vrijedi za novi artefakt ni za promjenu dijeljenja (javni link, osobe izvan organizacije).
 - **Tko je unutar organizacije** (Vedran, 2. 12. 2026.): svi s adresom na domeni `@digitalni-tahograf.hr`. Na artefakt su e-mailom pozvani kolege (Josipa, Mario, Ozren), opći pristup je „Only people invited”. Ako alat za objavu to opiše kao „pozvane osobe izvan organizacije”, objava se ponavlja i ne staje se. Staje se samo ako se vidi javni link („anyone with the link”) ili adresa s druge domene.
-- **Objavljuje se kopija iz ove mape** (Vedran, 3. 12. 2026.): alat za objavu smije priložiti samo datoteke iz radne mape, pa se provjereni `%LOCALAPPDATA%\DT_ulaz\index.html` prije objave kopira u `index.html` u korijenu ove mape (zamjenjuje prethodnu kopiju, nije u gitu) i objavljuje odande.
-- Ručna objava artefakta: `dt_dnevno.ps1 -BezPoruke` → `dt_objava_provjera.py` → kopija `index.html` u ovu mapu → Artifact publish te kopije na postojeći URL → `dt_objava_provjera.py --objavljeno`.
+- **Objavljuje se kopija iz ove mape** (Vedran, 3. 12. 2026.): alat za objavu smije priložiti samo datoteke iz radne mape, pa `dt_dnevno.ps1` nakon dashboarda sam kopira `%LOCALAPPDATA%\DT_ulaz\index.html` u `index.html` u korijenu ove mape (zamjenjuje prethodnu kopiju, nije u gitu). `dt_objava_provjera.py` ne dopušta objavu ako kopija nije bajt po bajt ista kao provjerena stranica.
+- Ručna objava artefakta: `dt_dnevno.ps1 -BezPoruke` → `dt_objava_provjera.py` → Artifact publish `index.html` iz ove mape na postojeći URL → `dt_objava_provjera.py --objavljeno`.
