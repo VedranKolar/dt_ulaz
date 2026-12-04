@@ -282,7 +282,7 @@ def glavno(mapa, danas):
     _, sif = tablica(os.path.join(mapa, "Sifrarnik_poslovnih_partnera.xlsx"), "Šifra")
     sifr = {}
     for r in sif:
-        o = oib_cisti(r.get("Oib", ""))
+        o = oib_cisti(str(r.get("Oib", "") or "").strip().lstrip("*"))   # strane tvrtke u šifrarniku imaju * ispred poreznog broja (*SI82730679)
         if not oib_ok(o) or r.get("Status", "").upper() == "NEAKTIVAN": continue
         if o not in sifr or r["Šifra"] > sifr[o]["Šifra"]: sifr[o] = r
     izvori["Šifrarnik"] = {"redova": len(sif)}
