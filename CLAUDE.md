@@ -61,6 +61,17 @@ Jezik rada: hrvatski.
 - `dt_dnevno.ps1` (`-BezPoruke`) – cijeli niz redom (pošta → priprema → tablica → dashboard) i prozor s porukom koliko je nespojeno.
 - `dt_objava_provjera.py` (`--objavljeno`) – provjera prije objave artefakta: log od danas i bez greške, `index.html` jednak predlošku s podacima, brojke nisu pale ispod 80 % zadnje objave; ispisuje datume izvještaja i označava stare.
 
+ChaSK portal (prijava iz `%LOCALAPPDATA%\DT_ulaz\chask_prijava.xml`; zajednički API klijent je u `dt_chask_korisnici.py`):
+- Samo čitaju: `dt_chask_popis.py` (tvrtke i korisnici → `ChaSK_tvrtke_korisnici_S?_GGGG-MM-DD.xlsx`), `dt_chask_grupe.py` (grupe vozila/vozača po tvrtki → `ChaSK_grupe_S?_*.json`), `dt_chask_sve_grupe.py` (sve grupe koje ChaSK vidi → `ChaSK_sve_grupe_S?_*.json`).
+- **Mijenjaju ChaSK** (prvo `--proba` / bez `--primijeni`, upis tek nakon pregleda): `dt_chask_korisnici.py` (uključuje tvrtke i otvara ADMIN + SUPERVISOR korisnike prema `SkyTrack_nove_grupe_PAD_*.xlsx`, `--server`, `--tablica`, `--max`, `--samo`), `dt_chask_grupe_ispravak.py` (ispravak krive grupe vozača ADRIA TRANS na S1, `--primijeni`).
+- **Šalje mailove strankama**: `dt_chask_mail_pristup.ps1` – pristupni podaci iz kontrolne tablice (redovi „Šalje se” = DA, „Poslano” prazno), preko Microsoft Graph-a; predložak maila `predlosci\chask_pristup_mail.html`, uputa `predlosci\ChaSK_upute_administrator.pdf`.
+- `chask_kontrola\` – kontrolna tablica `ChaSK_S1_S2_tvrtke_korisnici_kontrola_*.xlsx` (`izvoz_chask.py` za sirovi izvoz, `izradi.py` za tablicu; postupak u skillu `chask-kontrola-tablica`).
+- `.bat` datoteke pokreću te skripte dvoklikom: `*_PROBA.bat` samo pregled, `*_UPIS.bat` upisuje. `dt_chask_novi_S1/S2_*.bat` imaju naziv PAD tablice upisan u sebi – prije pokretanja provjeriti da je to prava tablica.
+
+Povijest izvještaja iz pošte (samo čitanje, ista prijava kao `dt_mail_izvjestaji.ps1`):
+- `dt_scp_povijest.ps1` (`-Dana`, zadano 15) → `scp_povijest\`; `dt_tahograf_povijest.ps1` (`-Dana`, zadano 30) → `tahograf_povijest\`. `dt_grupe_podaci.bat` = SCP povijest + `dt_chask_popis.py`.
+- `dt_skytrack_uia_proba.ps1` – proba: čita strukturu otvorenog SkyTrack prozora „Grupe korisnika” u `SkyTrack_uia_proba.txt`, ništa ne klika.
+
 ### Dnevni rad
 - 7:45 – Windows zakazani zadatak „DT dnevno” pokreće `dt_dnevno.ps1` i pokazuje prozor koliko je nespojeno.
 - oko 8:10 – Claude zakazani zadatak „DT pregled tvrtki – jutarnje osvježavanje” (`dt-pregled-tvrtki-osvjezavanje`, u aplikaciji pod Scheduled) ponovno pokreće niz, radi provjeru i objavljuje `index.html` na artefakt „DT pregled tvrtki”. Radi samo dok je laptop upaljen i Claude aplikacija otvorena; inače se pokrene čim se aplikacija otvori.
