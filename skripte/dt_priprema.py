@@ -78,6 +78,12 @@ def d10(v):
 def d16(v):
     if isinstance(v, dt.datetime): return v.strftime("%Y-%m-%d %H:%M")
     m = re.match(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", str(v or "")); return m.group(0) if m else ""
+def d16hr(v):   # kao d16, ali prima i hrvatski zapis "06.12.2026. 07:15" (i samo datum)
+    x = d16(v)
+    if x: return x
+    m = re.match(r"\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\.?(?:\s+(\d{1,2}):(\d{2}))?", str(v or ""))
+    if not m: return d10(v)
+    return "%s-%02d-%02d" % (m.group(3), int(m.group(2)), int(m.group(1))) + (" %02d:%s" % (int(m.group(4)), m.group(5)) if m.group(4) else "")
 
 def listovi(put, list_=0, sirovo=False):
     wb = openpyxl.load_workbook(put, read_only=True, data_only=True)
@@ -342,7 +348,8 @@ def glavno(mapa, danas):
             if v: v["th"] = {"zp": d10(r.get("Zadnje preuzimanje")), "ib": d10(r.get("Istek baždarenja")), "bez": "Nema očitanja" in str(r.get("Marka tahografa") or ""),
                              "kp": str(r.get("Kartica poduzeća") or "").strip(), "np": str(r.get("Naziv poduzeća") or "").strip(),   # kartica poduzeća očitana iz tahografa
                              "rg": str(r.get("Registracija") or "").strip(), "vin": str(r.get("Broj šasije") or "").strip(),          # registracija i VIN upisani u tahograf pri baždarenju
-                             "mm": "" if str(r.get("Marka i model vozila") or "").strip().upper() in BEZ_MODELA else str(r.get("Marka i model vozila") or "").strip()}
+                             "mm": "" if str(r.get("Marka i model vozila") or "").strip().upper() in BEZ_MODELA else str(r.get("Marka i model vozila") or "").strip(),
+                             "live": d16hr(next((x for k, x in r.items() if k.strip().lower() == "najnoviji live podatak"), None))}   # kolona "Najnoviji Live podatak" (S1 i S2)
     izvori["Izvještaj prema tahografu"]["redova"] = n
     # ---------- stanje preuzimanja
     n = 0
@@ -582,7 +589,7 @@ def glavno(mapa, danas):
                                          v.get("sp", {}).get("z", ""), v.get("sp", {}).get("ok", ""), v.get("sp", {}).get("zad", ""), v["du"],
                                          v.get("th", {}).get("kp", ""), v.get("th", {}).get("np", ""),
                                          v.get("th", {}).get("rg", ""), v.get("th", {}).get("vin", ""), v.get("th", {}).get("mm", ""), marka_po_vinu(v.get("th", {}).get("vin", "")),
-                                         reg_razlicita(v), v["pu"], v["gd"], v["g90"], v["ozn"]] for v in t["v"]],
+                                         reg_razlicita(v), v["pu"], v["gd"], v["g90"], v["ozn"], v.get("th", {}).get("live", "")] for v in t["v"]],   # novo polje ide na kraj: postojeći indeksi ostaju isti
             "nrr": sum(reg_razlicita(v) for v in vk), "ng90": sum(v["g90"] for v in vk), "npu": sum(v["pu"] for v in vk),
         })
     # novi klijent se gleda po OIB-u preko oba servera: prva ugradnja je najraniji datum, a prazna je ako ijedno vozilo nema datum
@@ -596,7 +603,7 @@ def glavno(mapa, danas):
     return {"danas": dn, "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
             "vstupci": VC + ["kod", "primitak", "kontakt_h", "zadnje_preuz", "istek_bazd", "bez_ocitanja", "zahtjeva", "procesirano", "zadnje_proc", "datum_ugradnje", "kartica_poduzeca", "naziv_poduzeca",
                         "registracija", "vin", "marka_model", "marka_po_vinu", "reg_razlicita",
-                        "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka"]}
+                        "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka", "najnoviji_live"]}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("mapa"); ap.add_argument("-o", "--izlaz", default="dt_podaci.json"); ap.add_argument("--danas", default="")
