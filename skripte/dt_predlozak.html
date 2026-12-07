@@ -41,7 +41,7 @@ button.tile{cursor:pointer}
 button.tile:hover{background:var(--panel2)}
 .tile b{font:600 26px/1.1 var(--disp);font-variant-numeric:tabular-nums}
 .tile span{color:var(--mute);font-size:12px}
-.tile.bad{border-left-color:var(--bad)} .tile.warn{border-left-color:var(--warn)} .tile.ok{border-left-color:var(--ok)} .tile.acc{border-left-color:var(--accent)}
+.tile.bad{border-left-color:var(--bad)} .tile.crit{border-color:var(--bad);background:rgba(236,95,103,.16)} .tile.crit b,.tile.crit span{color:var(--bad)} button.tile.crit:hover{background:rgba(236,95,103,.26)}.tile.warn{border-left-color:var(--warn)} .tile.ok{border-left-color:var(--ok)} .tile.acc{border-left-color:var(--accent)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
 .card h3{font:600 14px/1.3 var(--body);margin:0 0 10px}
@@ -242,7 +242,7 @@ function pregled(L){
       imaPer()?tile(sum(t=>t.v.filter(v=>uPer(v[V.du])).length),"vozila ugrađeno u razdoblju","ok"):null,
       imaPer()?tile(cnt(t=>!t.stanje&&!!t.pu&&uPer(t.pu)),"novih klijenata u razdoblju","ok"):null,
       tile(L.length,"tvrtki (po serveru)","acc"),tile(sum(t=>t.nv),"aktivnih vozila","acc"),
-      tile(sum(t=>t.ngr),"vozila u greškama preuzimanja","bad","gr"),tile(sum(t=>t.ng90),"vozila s greškom očitanja 90+ dana","bad","g90"),
+      tile(sum(t=>t.ngr),"vozila u greškama preuzimanja","bad","gr"),tile(sum(t=>t.ng90),"vozila s greškom očitanja 90+ dana","bad crit","g90"),
       tile(sum(t=>t.nrr),"vozila s registracijom različitom od naziva","warn","rr"),tile(sum(t=>t.nbp),"vozila bez procesiranog podatka","bad","bp"),
       tile(cnt(POZ.ned),"tvrtki bez obaveznog izvještaja","warn","ned"),tile(cnt(POZ.k0),"tvrtki s isteklom karticom","bad","k0"),
       tile(cnt(POZ.k30),"kartica tvrtke istječe za 30 dana","warn","k30"),
