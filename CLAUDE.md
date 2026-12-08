@@ -1,6 +1,6 @@
 # DT_ulaz – radna mapa (Digitalni tahograf d.o.o.)
 
-Ovo je jedina radna mapa za Claude sesije. Sesije se uvijek pokreću odavde, da memorija i ove upute vrijede svaki put.
+Ovo je glavna radna mapa za Claude sesije: dnevni niz, skripte, git i objava artefakta rade se odavde. Pomoćna mapa za jednokratne Excel tablice i analize je `..\Claude Desktop Folder` (svoj CLAUDE.md i memorija; tamo se smije prepisivati bez pitanja). Ostale stare mape se ne koriste.
 Jezik rada: hrvatski.
 
 ## Pravila
@@ -8,7 +8,7 @@ Jezik rada: hrvatski.
 - Iz `ARTRONIC_BAZA PODATAKA.xlsx` čita se samo list `SkyTrack_Korisnici`, BEZ stupaca USERNAME i PASSWORD. Ti se podaci ne ispisuju i ne šalju nikamo.
 - Izlazi nose datum u nazivu (`_GGGG-MM-DD`). Nova verzija istog dana zamjenjuje staru; ne raditi `_v2`, `_v3`, „kopija”, „backup”.
 - Ništa se ne briše bez izričite potvrde; staro ide u `arhiva/`.
-- Excel izlazi u stilu tvrtke (skill `dt-excel-brand`: navy 172C56, crvena C12737).
+- Excel izlazi u stilu tvrtke (navy 172C56, crvena C12737; postojeći modul `skripte/chask_kontrola/dt_brand.py`). Skill `dt-excel-brand` je obrisan 8. 12. 2026.; novi brand skill je u izradi.
 - Izvan ove mape se ništa ne dira. Posebno: dijeljene mape `DT Razine - …` su timske, a „PPV Dashboard S1+S2” (mapa `..\PPV_ulaz`, njegov artefakt i zakazani zadatak) koriste i kolege (Ozren, Josipa).
 
 ## Git
@@ -45,7 +45,7 @@ Jezik rada: hrvatski.
   `Pregled_postavki_vozila`, `Pregled_automatskog_izvještavanja`, `Pregled_svojstava_vozača`,
   `Greske_preuzimanja_tahograf_podataka`, `Pregled_stanja_preuzimanja_tahograf_podataka`,
   `Izvjestaj_vozila_prema_tahografu_`, `Trenutni_status_SCP_konekcija_`.
-- **Nova kolona „Najnoviji Live podatak”** (Vedran, 3. 12. 2026.): u izvještaju „Tahograf opći podaci” (datoteke `Izvjestaj_vozila_prema_tahografu_S1.xlsx` i `…_S2.xlsx`, list Pregled, zaglavlje u 3. retku). Imaju je oba servera (Vedran, 6. 12. 2026.). `dt_priprema.py` je čita i sprema u `dt_podaci.json` kao zadnje polje vozila (`najnoviji_live`, oblik `GGGG-MM-DD SS:MM`); tablica i dashboard je još ne prikazuju.
+- **Kolona „Najnoviji Live podatak”** (Vedran, 3. 12. 2026.): u izvještaju „Tahograf opći podaci” (datoteke `Izvjestaj_vozila_prema_tahografu_S1.xlsx` i `…_S2.xlsx`, list Pregled, zaglavlje u 3. retku). Imaju je oba servera (Vedran, 6. 12. 2026.). `dt_priprema.py` je čita i sprema u `dt_podaci.json` kao zadnje polje vozila (`najnoviji_live`, oblik `GGGG-MM-DD SS:MM`); tablica i dashboard je još ne prikazuju.
 - Ostali izvori: `Sifrarnik_poslovnih_partnera.xlsx`, `TABLICA CARD HOTEL_automatsko.xlsx`, `ARTRONIC_BAZA PODATAKA.xlsx`, `Komercijalisti.xls`, `Live_Taho_PAD.xlsx`.
 - `DT_nazivi_tvrtki_*.xlsx` – referentna tablica naziva; `dt_priprema.py` iz nje čita ručne ispravke i isključenja. Važeća je najnovija.
 
