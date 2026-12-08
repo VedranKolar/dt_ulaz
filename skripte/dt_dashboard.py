@@ -4,7 +4,7 @@ import sys, json
 pod, pred, izl = sys.argv[1:4]
 D = json.load(open(pod, encoding="utf-8"))
 for t in D["tvrtke"]: t.pop("hot", None)
-for kljuc in ("nazivi", "nespojeno", "iskljuceno", "rucno", "nespojeni_rasporedi"): D.pop(kljuc, None)
+for kljuc in ("nazivi", "nespojeno", "izdvojeno", "dupli", "iskljuceno", "rucno", "nespojeni_rasporedi"): D.pop(kljuc, None)
 js = json.dumps(D, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 html = open(pred, encoding="utf-8").read()
 assert "__PODACI__" in html
