@@ -45,7 +45,7 @@ Jezik rada: hrvatski.
   `Pregled_postavki_vozila`, `Pregled_automatskog_izvještavanja`, `Pregled_svojstava_vozača`,
   `Greske_preuzimanja_tahograf_podataka`, `Pregled_stanja_preuzimanja_tahograf_podataka`,
   `Izvjestaj_vozila_prema_tahografu_`, `Trenutni_status_SCP_konekcija_`.
-- **Kolona „Najnoviji Live podatak”** (Vedran, 3. 12. 2026.): u izvještaju „Tahograf opći podaci” (datoteke `Izvjestaj_vozila_prema_tahografu_S1.xlsx` i `…_S2.xlsx`, list Pregled, zaglavlje u 3. retku). Imaju je oba servera (Vedran, 6. 12. 2026.). `dt_priprema.py` je čita i sprema u `dt_podaci.json` kao zadnje polje vozila (`najnoviji_live`, oblik `GGGG-MM-DD SS:MM`); tablica i dashboard je još ne prikazuju.
+- **Kolona „Najnoviji Live podatak”** (Vedran, 3. 12. 2026.): u izvještaju „Tahograf opći podaci” (datoteke `Izvjestaj_vozila_prema_tahografu_S1.xlsx` i `…_S2.xlsx`, list Pregled, zaglavlje u 3. retku). Imaju je oba servera (Vedran, 6. 12. 2026.). `dt_priprema.py` je čita i sprema u `dt_podaci.json` kao zadnje polje vozila (`najnoviji_live`, oblik `GGGG-MM-DD SS:MM`). Prikazuje se kao stupac po vozilu: u `DT_spojeno.xlsx` na listu Vozila i na dashboardu u tablici vozila tvrtke.
 - Ostali izvori: `Sifrarnik_poslovnih_partnera.xlsx`, `TABLICA CARD HOTEL_automatsko.xlsx`, `ARTRONIC_BAZA PODATAKA.xlsx`, `Komercijalisti.xls`, `Live_Taho_PAD.xlsx`.
 - `DT_nazivi_tvrtki_*.xlsx` – referentna tablica naziva; `dt_priprema.py` iz nje čita ručne ispravke i isključenja. Važeća je najnovija.
 
@@ -56,7 +56,7 @@ Jezik rada: hrvatski.
 ### Skripte (`skripte/`)
 - `dt_priprema.py <mapa DT_ulaz> -o dt_podaci.json` – spaja sve izvore po tvrtki (OIB). SCP konekcije čita izravno s ChaSK admin portala (Taho → Kartični hoteli, samo čitanje; prijava šifrirano u `%LOCALAPPDATA%\DT_ulaz\chask_prijava.xml`), OIB uzima iz izvještaja po nazivu tvrtke; ako portal nije dostupan, čita izvještaj `Trenutni_status_SCP_konekcija_`.
 - `dt_nazivi.py <mapa DT_ulaz> -o DT_nazivi_tvrtki_GGGG-MM-DD.xlsx` – referentna tablica naziva + ručni ispravci.
-- `dt_tablica.py dt_podaci.json DT_spojeno.xlsx` – Excel: Sažetak, Tvrtke, Nedostaje izvještaj, Nespojeno.
+- `dt_tablica.py dt_podaci.json DT_spojeno.xlsx` – Excel: Sažetak, Tvrtke, Nedostaje izvještaj, Vozila (red po vozilu), Nespojeno.
 - `dt_dashboard.py dt_podaci.json dt_predlozak.html index.html` – HTML dashboard „DT pregled tvrtki”.
 - `dt_dnevno.ps1` (`-BezPoruke`) – cijeli niz redom (pošta → priprema → tablica → dashboard) i prozor s porukom koliko je nespojeno.
 - `dt_objava_provjera.py` (`--objavljeno`) – provjera prije objave artefakta: log od danas i bez greške, `index.html` jednak predlošku s podacima, brojke nisu pale ispod 80 % zadnje objave; ispisuje datume izvještaja i označava stare.

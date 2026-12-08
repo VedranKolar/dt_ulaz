@@ -135,7 +135,7 @@ function el(tag,attrs,...kids){const e=document.createElement(tag);
   for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
 const pill=(t,c)=>el("span",{class:"pill"+(c?" "+c:"")},t);
 // indeksi stupaca vozila
-const V={s:0,g:1,v:2,p:3,u:4,st:5,op:6,kod:7,pn:8,h:9,zp:10,ib:11,bez:12,z:13,ok:14,zad:15,du:16,kp:17,np:18,rg:19,vin:20,mm:21,mv:22,rr:23,pu:24,gd:25,g90:26,oz:27};
+const V={s:0,g:1,v:2,p:3,u:4,st:5,op:6,kod:7,pn:8,h:9,zp:10,ib:11,bez:12,z:13,ok:14,zad:15,du:16,kp:17,np:18,rg:19,vin:20,mm:21,mv:22,rr:23,pu:24,gd:25,g90:26,oz:27,live:28};
 T.forEach(t=>{t.hk=[...new Set(t.kart.map(k=>k[0]).filter(Boolean))];
   t.q=(t.naz+" "+t.naz2+" "+t.oib+" "+((t.sif&&t.sif.kom)||"")+" "+t.grupe.join(" ")+" "+t.v.map(v=>v[V.v]).join(" ")).toUpperCase();});
 // ---------- filteri
@@ -310,7 +310,7 @@ function detalj(t){
   const chk=(id,on,postavi_,tekst)=>el("label",{class:"chk"},el("input",{type:"checkbox",id:id,checked:on?"":null,onchange:e=>{postavi_(e.target.checked);crtaj();}}),tekst);
   const vozila=el("div",{class:"card"},el("h3",null,"Vozila ("+nf(vv.length)+")",ng90?[" ",pill(nf(ng90)+" s greškom 90+ dana","bad")]:null,nrr?[" ",pill(nf(nrr)+" s različitom registracijom","warn")]:null,
       chk("chk-problem",samoProblem,x=>samoProblem=x,"samo s problemom"),chk("chk-g90",samoG90,x=>samoG90=x,"samo greška 90+ dana"),chk("chk-rr",samoRR,x=>samoRR=x,"samo različita registracija")),
-    el("div",{class:"tw",style:"max-height:520px;overflow:auto"},el("table",null,el("thead",null,el("tr",null,["Vozilo (naziv u SkyTracku)","Registracija (tahograf)","VIN, marka i model","Ugradnja","Paket","Uređaj","Status","Greška preuzimanja","Zadnje preuzimanje","Istek baždarenja","Kartica poduzeća (tahograf)","Zahtjevi","Zadnje procesirano","Opis"].map(x=>el("th",null,x)))),
+    el("div",{class:"tw",style:"max-height:520px;overflow:auto"},el("table",null,el("thead",null,el("tr",null,["Vozilo (naziv u SkyTracku)","Registracija (tahograf)","VIN, marka i model","Ugradnja","Paket","Uređaj","Status","Greška preuzimanja","Zadnje preuzimanje","Najnoviji Live podatak","Istek baždarenja","Kartica poduzeća (tahograf)","Zahtjevi","Zadnje procesirano","Opis"].map(x=>el("th",null,x)))),
       el("tbody",null,vv.map(v=>el("tr",null,
         el("td",null,v[V.v],el("div",{class:"mute",style:"font-size:12px"},v[V.s]+(t.grupe.length>1?" · "+v[V.g]:""))),
         el("td",null,v[V.rg]?(v[V.rr]?[pill(v[V.rg],"warn"),el("div",{class:"mute",style:"font-size:12px"},"različito od naziva")]:v[V.rg]):el("span",{class:"mute"},"–")),
@@ -322,6 +322,7 @@ function detalj(t){
         el("td",null,v[V.kod]==null?el("span",{class:"mute"},"–"):[pill(v[V.kod]===""?"bez koda":"kod "+v[V.kod],"bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.pn]?"naredba "+dat(v[V.pn]):"naredba nije primljena"),
           v[V.g90]?el("div",{style:"margin-top:3px"},pill("90+ dana","bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.gd]===""?"bez preuzimanja i bez datuma ugradnje":nf(v[V.gd])+" dana bez preuzimanja")):null]),
         el("td",null,v[V.bez]?pill("nema očitanja","warn"):(v[V.zp]?[dat(v[V.zp]),v[V.pu]?el("div",{class:"mute",style:"font-size:12px"},"prije ugradnje – podaci s tahografa još nisu skinuti"):null]:el("span",{class:"mute"},"–"))),
+        el("td",null,v[V.live]?dat(v[V.live]):el("span",{class:"mute"},"–")),
         el("td",null,v[V.ib]?(v[V.ib]<dn?pill(dat(v[V.ib]),"bad"):dat(v[V.ib])):el("span",{class:"mute"},"–")),
         el("td",null,v[V.kp]?[kh.size?pill(v[V.kp],kh.has(v[V.kp].slice(0,13))?"ok":"warn"):v[V.kp],v[V.np]?el("div",{class:"mute",style:"font-size:12px"},v[V.np]):null]:el("span",{class:"mute"},"–")),
         el("td",{class:"n"},v[V.z]===""?el("span",{class:"mute"},"–"):(v[V.ok]===0?el("span",{class:"bad-t"},"0 / "+v[V.z]):v[V.ok]+" / "+v[V.z])),
