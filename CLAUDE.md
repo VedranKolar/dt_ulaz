@@ -1,6 +1,6 @@
 # DT_ulaz – radna mapa (Digitalni tahograf d.o.o.)
 
-Ovo je jedina radna mapa za Claude sesije. Sesije se uvijek pokreću odavde, da memorija i ove upute vrijede svaki put.
+Ovo je glavna radna mapa za Claude sesije: dnevni niz, skripte, git i objava artefakta rade se odavde. Pomoćna mapa za jednokratne Excel tablice i analize je `..\Claude Desktop Folder` (svoj CLAUDE.md i memorija; tamo se smije prepisivati bez pitanja). Ostale stare mape se ne koriste.
 Jezik rada: hrvatski.
 
 ## Pravila
@@ -8,7 +8,7 @@ Jezik rada: hrvatski.
 - Iz `ARTRONIC_BAZA PODATAKA.xlsx` čita se samo list `SkyTrack_Korisnici`, BEZ stupaca USERNAME i PASSWORD. Ti se podaci ne ispisuju i ne šalju nikamo.
 - Izlazi nose datum u nazivu (`_GGGG-MM-DD`). Nova verzija istog dana zamjenjuje staru; ne raditi `_v2`, `_v3`, „kopija”, „backup”.
 - Ništa se ne briše bez izričite potvrde; staro ide u `arhiva/`.
-- Excel izlazi u stilu tvrtke (skill `dt-excel-brand`: navy 172C56, crvena C12737).
+- Excel izlazi u stilu tvrtke (navy 172C56, crvena C12737; postojeći modul `skripte/chask_kontrola/dt_brand.py`). Skill `dt-excel-brand` je obrisan 8. 12. 2026.; novi brand skill je u izradi.
 - Izvan ove mape se ništa ne dira. Posebno: dijeljene mape `DT Razine - …` su timske, a „PPV Dashboard S1+S2” (mapa `..\PPV_ulaz`, njegov artefakt i zakazani zadatak) koriste i kolege (Ozren, Josipa).
 
 ## Git
