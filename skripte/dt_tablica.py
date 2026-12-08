@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""DT tablica - iz dt_podaci.json (izlaz dt_priprema.py) radi DT_spojeno.xlsx: listovi Sažetak, Tvrtke, Nedostaje izvještaj, Vozila, Nespojeno.
+"""DT tablica - iz dt_podaci.json (izlaz dt_priprema.py) radi DT_spojeno.xlsx: listovi Sažetak, Tvrtke, Nedostaje izvještaj, Vozila, Nespojeno,
+Kartice u hotelu bez vozila, Kartice u ladici, Ostaci na drugom serveru, Uređaji na oba servera.
 Verzija 2026-11-14. Upotreba:  python dt_tablica.py dt_podaci.json DT_spojeno.xlsx"""
 import sys,json,datetime as dt,collections
 from openpyxl import Workbook
@@ -28,7 +29,11 @@ kpi=[('Tvrtki (OIB + server)',len(T)),('Od toga stavki tvrtki koje su na oba ser
      ('Tvrtki kojima nedostaje obavezni izvještaj',sum(bool(t['ned']) for t in T)),('Vozača',sum(t['nvz'] for t in T)),
      ('Vozačkih kartica s istekom ≤ 90 dana',sum(t['vz90'] for t in T)),('Tvrtki s isteklom karticom tvrtke',sum(1 for t in T if t['kmin'] is not None and t['kmin']<0)),
      ('Tvrtki s karticom tvrtke ≤ 30 dana',sum(1 for t in T if t['kmin'] is not None and 0<=t['kmin']<=30)),
-     ('Vozila za skidanje uređaja ili u prekidu',sum(t.get('nod',0) for t in TS)),('Nespojenih naziva (za ručni ispravak)',len(D['nespojeno']))]
+     ('Vozila za skidanje uređaja ili u prekidu',sum(t.get('nod',0) for t in TS)),('Nespojenih naziva (za ručni ispravak)',len(D['nespojeno'])),
+     ('Tvrtki s karticom u hotelu, bez vozila u SkyTracku',sum(e['popis']=='Kartice u hotelu bez vozila' for e in D.get('izdvojeno',[]))),
+     ('Tvrtki s karticom u ladici, bez vozila u SkyTracku',sum(e['popis']=='Kartice u ladici' for e in D.get('izdvojeno',[]))),
+     ('Naziva koji postoje samo na drugom serveru (ostaci)',sum(e['popis']=='Ostaci na drugom serveru' for e in D.get('izdvojeno',[]))),
+     ('Uređaja aktivnih na oba servera',len(D.get('dupli',[])))]
 ws['A1']='DT spojeni podaci S1+S2 — stanje '+dt.date.fromisoformat(D['danas']).strftime('%d.%m.%Y.'); ws['A1'].font=Font(bold=True,size=14)
 tab(ws,['Pokazatelj','Ukupno','S1','S2'],[],[46,14,14,14],r0=3)
 def ps(f,s,X=None): return f([t for t in (T if X is None else X) if t['srv'][0]==s])
@@ -82,5 +87,20 @@ ws.auto_filter.ref=f"A1:O{len(VR)+1}"
 ws=wb.create_sheet('Nespojeno')
 tab(ws,['Izvor','Server / OIB u izvoru','Naziv u izvoru','E-mail u izvještaju','Redova','Upisani ispravak','Napomena','Stanje'],
     [[e['izvor'],e['kljuc'],e['ime'],e['mail'] or None,e['n'],e['upis'] or None,e['nap'] or None,e['stanje'] or None] for e in sorted(D['nespojeno'],key=lambda e:(e['izvor'],-e['n']))],[28,18,46,34,8,34,40,44])
+# --- izdvojeni popisi (ne broje se u nespojeno) i uređaji aktivni na oba servera
+IZD=D.get('izdvojeno',[])
+for naziv in ('Kartice u hotelu bez vozila','Kartice u ladici'):
+    ws=wb.create_sheet(naziv)
+    tab(ws,['OIB (Card Hotel)','Tvrtka (Card Hotel)','Lokacija','Slot','Status','Istek kartice','Dana do isteka','Broj kartice','Napomena (Card Hotel)'],
+        sorted([[e['kljuc'] or None,e['ime'],k[0] or None,k[1] or None,k[4] or None,dat(k[2]),k[3] if k[3]!='' else None,k[5] or None,(k[6] if len(k)>6 and k[6] not in ('','0') else None)]
+                for e in IZD if e['popis']==naziv for k in e['kart']],key=lambda r:(r[4] or '',r[2] or '',r[1].upper())),[16,46,22,7,12,13,9,20,60])
+ws=wb.create_sheet('Ostaci na drugom serveru')
+tab(ws,['Izvor','Server na kojem je ostatak','Naziv u izvoru','E-mail u izvještaju','Redova','Stanje'],
+    [[e['izvor'],e['kljuc'],e['ime'],e['mail'] or None,e['n'],'tvrtka istog naziva je na '+('S2' if e['kljuc']=='S1' else 'S1')+'; S1 i S2 se ne spajaju']
+     for e in sorted((e for e in IZD if e['popis']=='Ostaci na drugom serveru'),key=lambda e:(e['izvor'],-e['n']))],[28,14,46,34,8,52])
+ws=wb.create_sheet('Uređaji na oba servera')
+VRSTA_GR={'Skladište':'na stanju','Klijent':'kod klijenta','IOS':'kod klijenta (IOS)','Odlazi':'za skidanje / prekid'}
+tab(ws,['Uređaj (IMEI / vanjska šifra)','Server','Gdje je','Grupa vozila','Vozilo','Tvrtka','Opis vozila'],
+    [[d['uredjaj'],v['s'],VRSTA_GR.get(v['kat'],v['kat']),v['g'],v['v'],v['t'] or None,v['op'] or None] for d in D.get('dupli',[]) for v in d['vozila']],[30,8,22,40,24,40,60])
 wb.save(sys.argv[2])
 for w in wb: print(w.title,w.max_row,w.max_column,w.max_row*w.max_column)

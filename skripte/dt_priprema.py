@@ -321,10 +321,24 @@ def glavno(mapa, danas):
                  "u": d["Vrsta uređaja"] or "NIJE SE JAVIO", "st": "Demontirano" if d["IMEI"].upper().endswith("X") else ("Aktivno" if d["Aktivno"] == "Da" else "Neaktivno"),
                  "par": partner(d["Opis vozila"]), "op": d["Opis vozila"].replace("\n", "; ")[:110], "du": datum_ugradnje(d["Opis vozila"]),
                  "mail": mailovi(d.get("E-Mail tvrtke"), d.get("Adresa tvrtke")),      # pravi mail je u stupcu pored; dtd@ u "E-Mail tvrtke" znači uslugu SoTah
-                 "sotah": "dtd@" + DT_MAIL in d.get("E-Mail tvrtke", "").lower()}
+                 "sotah": "dtd@" + DT_MAIL in d.get("E-Mail tvrtke", "").lower(),
+                 # uređaj se prepoznaje po početnim znamenkama IMEI-ja i vanjske šifre (bez X, crtica i dodataka na kraju)
+                 "ur_id": {m.group(0) for x in (d["IMEI"], d.get("Vanjska šifra", "")) for m in [re.match(r"\d{14,}", str(x or "").strip())] if m}}
             voz.append(v); vidx.setdefault((s, norm(g), norm(d["Vozilo"])), v)
             if v["oib"]: grp_oib[(s, norm(g))][v["oib"]] += 1
     izvori["Pregled postavki"] = {"redova": len(voz)}
+    # ---------- isti uređaj aktivan na oba servera (kod klijenta ili na stanju). Arhiva, testiranje, neaktivni i demontirani (X) se ne gledaju.
+    ur_akt = collections.defaultdict(lambda: collections.defaultdict(list))
+    for v in voz:
+        if v["st"] == "Aktivno" and v["kat"] != "Interno":
+            for i in v["ur_id"]: ur_akt[i][v["s"]].append(v)
+    dupli, vec = [], set()
+    for i, x in sorted(ur_akt.items()):
+        if len(x) < 2: continue
+        kl = tuple(sorted((s, v["g"], v["v"]) for s, vv in x.items() for v in vv))
+        if kl in vec: continue
+        vec.add(kl)
+        dupli.append({"uredjaj": i, "vozila": [{"s": s, "g": v["g"], "v": v["v"], "t": v["t"], "kat": v["kat"], "op": v["op"]} for s, vv in sorted(x.items()) for v in vv]})
     for v in voz:   # tvrtka = OIB + server (ista tvrtka na S1 i S2 su dvije stavke); bez OIB-a: OIB grupe ili sama grupa
         c = grp_oib.get((v["s"], norm(v["g"])))
         o = v["oib"] or (c.most_common(1)[0][0] if c else "")
@@ -499,6 +513,9 @@ def glavno(mapa, danas):
             e = isklj.setdefault(kl, {"izvor": IZVOR[vrsta], "kljuc": o, "ime": ime, "n": 0, "razlog": RU["isklj"][kl]}); e["n"] += 1
             return []
         r = RU["isp"].get(kl, {}); stanje = ""
+        if not r:   # OIB-a nema u Pregledu postavki: isti naziv kod točno jedne tvrtke kojoj u SkyTracku nije upisan OIB
+            kk = {k for s in ("S1", "S2") for k in [po_nazivu(s, ime)[0]] if k and not T_[k]["oib"]}
+            if len(kk) == 1: return list(kk)
         if r.get("oib"):
             if r["oib"] in po_oibu: zapamti(kl, vrsta, o, ime, r, po_oibu[r["oib"]][0]); return po_oibu[r["oib"]]
             stanje = "OIB upisan, ali te tvrtke nema u Pregledu postavki"
@@ -518,8 +535,10 @@ def glavno(mapa, danas):
             if not ime: continue
             dat = d10(r.get("DATUM")); dana = ""
             if dat: dana = (dt.date.fromisoformat(dat) - danas).days
-            for k in po_oib_izvoru("C", o, ime):
-                T_[k]["kart"].append([str(r.get("LOKACIJA") or ""), str(r.get("SLOT") or "").split(".")[0], dat, dana, str(r.get("STATUS") or ""), str(r.get("BROJ KARTICE") or "")]); T_[k]["n_ch"].add(ime)
+            kart = [str(r.get("LOKACIJA") or ""), str(r.get("SLOT") or "").split(".")[0], dat, dana, str(r.get("STATUS") or ""), str(r.get("BROJ KARTICE") or "")]
+            kk = po_oib_izvoru("C", o, ime)
+            for k in kk: T_[k]["kart"].append(kart); T_[k]["n_ch"].add(ime)
+            if not kk and ("C", o, norm(ime)) in nesp: nesp[("C", o, norm(ime))].setdefault("kart", []).append(kart + [str(r.get("NAPOMENA") or "").strip()])
         izvori["Card Hotel"] = {"redova": n}
     f = os.path.join(mapa, "ARTRONIC_BAZA PODATAKA.xlsx"); n = 0
     if os.path.exists(f):
@@ -533,6 +552,18 @@ def glavno(mapa, danas):
                     T_[k]["art"] = {x: r.get(y, "") for x, y in (("paket", "Paket"), ("vrsta", "LIVE/DTGPS"), ("poc", "Početak"), ("kraj", "Kraj"),
                                                                  ("ob", "Obnova"), ("ob2", "Obnova 2"), ("chask", "ChaSK usluge"), ("nap", "NAPOMENA"))}
         izvori["Artronic"] = {"redova": n}
+    # ---------- izdvojeni popisi: nisu za ručno spajanje, pa se ne broje u nespojeno (red s ručnim unosom ostaje u nespojenom)
+    #   - isti naziv postoji samo na drugom serveru: S1 i S2 se nikad ne spajaju, to je ostatak za čišćenje u SkyTracku
+    #   - kartica tvrtke koja nema vozila u Pregledu postavki: u ladici (ne mora se spajati) ili još u slotu hotela (za provjeru)
+    izdvojeno = []
+    for kl, e in list(nesp.items()):
+        if e["upis"] or e["nap"]: continue
+        if e["stanje"] == "isti naziv postoji na drugom serveru": e["popis"] = "Ostaci na drugom serveru"
+        elif kl[0] == "C" and e.get("kart"):
+            ladica = all("LADICA" in (k[0] + " " + k[4]).upper() for k in e["kart"])
+            e["popis"] = "Kartice u ladici" if ladica else "Kartice u hotelu bez vozila"
+        else: continue
+        izdvojeno.append(e); del nesp[kl]
     izvori["Pregled automatike"]["nespojeno"] = sum(e["n"] for e in nesp.values() if e["izvor"] == IZVOR["A"])
     izvori["Svojstva vozača"]["nespojeno"] = sum(e["n"] for e in nesp.values() if e["izvor"] == IZVOR["V"])
     izvori["Svojstva vozača"]["iskljuceno"] = sum(e["n"] for e in isklj.values() if e["izvor"] == IZVOR["V"])
@@ -600,7 +631,7 @@ def glavno(mapa, danas):
         if t["oib"]: t["pu"] = "" if "" in pu[t["oib"]] else min(pu[t["oib"]])
     for e in rucno.values(): e["na"] = next((t["naz"] + " (" + t["srv"][0] + ")" for t in out if t["k"] == e["na"]), e["na"])
     out.sort(key=lambda t: (t["naz"].upper(), t["srv"]))
-    return {"danas": dn, "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
+    return {"danas": dn, "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "izdvojeno": izdvojeno, "dupli": dupli, "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
             "vstupci": VC + ["kod", "primitak", "kontakt_h", "zadnje_preuz", "istek_bazd", "bez_ocitanja", "zahtjeva", "procesirano", "zadnje_proc", "datum_ugradnje", "kartica_poduzeca", "naziv_poduzeca",
                         "registracija", "vin", "marka_model", "marka_po_vinu", "reg_razlicita",
                         "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka", "najnoviji_live"]}
@@ -616,5 +647,5 @@ if __name__ == "__main__":
     print("u greškama", sum(t["ngr"] for t in T_), "| bez procesiranog", sum(t["nbp"] for t in T_), "| bez obaveznog izvj.", sum(bool(t["ned"]) for t in T_),
           "| vozača", sum(t["nvz"] for t in T_), "| vozačke kartice <=90", sum(t["vz90"] for t in T_))
     print("kartice tvrtki: istekle", sum(1 for t in T_ if t["kmin"] is not None and t["kmin"] < 0), "<=30", sum(1 for t in T_ if t["kmin"] is not None and 0 <= t["kmin"] <= 30),
-          "| nespojeno", len(D["nespojeno"]), "| isključeno", len(D["iskljuceno"]), "| ručno spojeno", len(D["rucno"]))
+          "| nespojeno", len(D["nespojeno"]), "| izdvojeno", dict(collections.Counter(e["popis"] for e in D["izdvojeno"])), "| uređaja aktivnih na oba servera", len(D["dupli"]), "| isključeno", len(D["iskljuceno"]), "| ručno spojeno", len(D["rucno"]))
     print(json.dumps(D["izvori"], ensure_ascii=False))
