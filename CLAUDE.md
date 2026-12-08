@@ -45,7 +45,7 @@ Jezik rada: hrvatski.
   `Pregled_postavki_vozila`, `Pregled_automatskog_izvještavanja`, `Pregled_svojstava_vozača`,
   `Greske_preuzimanja_tahograf_podataka`, `Pregled_stanja_preuzimanja_tahograf_podataka`,
   `Izvjestaj_vozila_prema_tahografu_`, `Trenutni_status_SCP_konekcija_`.
-- **Nova kolona „Najnoviji Live podatak”** (Vedran, 3. 12. 2026.): u izvještaju „Tahograf opći podaci” (datoteka `Izvjestaj_vozila_prema_tahografu_S1.xlsx`, list Pregled, zaglavlje u 3. retku). Zasad je ima samo S1; trebat će za daljnji rad. Skripte je još ne čitaju.
+- **Kolona „Najnoviji Live podatak”** (Vedran, 3. 12. 2026.): u izvještaju „Tahograf opći podaci” (datoteka `Izvjestaj_vozila_prema_tahografu_S1.xlsx`, list Pregled, zaglavlje u 3. retku). Ima je samo S1 izvještaj. Skripte je ne čitaju; predviđena je za daljnji rad.
 - Ostali izvori: `Sifrarnik_poslovnih_partnera.xlsx`, `TABLICA CARD HOTEL_automatsko.xlsx`, `ARTRONIC_BAZA PODATAKA.xlsx`, `Komercijalisti.xls`, `Live_Taho_PAD.xlsx`.
 - `DT_nazivi_tvrtki_*.xlsx` – referentna tablica naziva; `dt_priprema.py` iz nje čita ručne ispravke i isključenja. Važeća je najnovija.
 
