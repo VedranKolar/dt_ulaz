@@ -635,7 +635,7 @@ def glavno(mapa, danas):
         if t["oib"]: t["pu"] = "" if "" in pu[t["oib"]] else min(pu[t["oib"]])
     for e in rucno.values(): e["na"] = next((t["naz"] + " (" + t["srv"][0] + ")" for t in out if t["k"] == e["na"]), e["na"])
     out.sort(key=lambda t: (t["naz"].upper(), t["srv"]))
-    return {"danas": dn, "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "izdvojeno": izdvojeno, "dupli": dupli, "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
+    return {"danas": dn, "vrijeme": dt.datetime.now().strftime("%H:%M"), "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "izdvojeno": izdvojeno, "dupli": dupli, "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
             "vstupci": VC + ["kod", "primitak", "kontakt_h", "zadnje_preuz", "istek_bazd", "bez_ocitanja", "zahtjeva", "procesirano", "zadnje_proc", "datum_ugradnje", "kartica_poduzeca", "naziv_poduzeca",
                         "registracija", "vin", "marka_model", "marka_po_vinu", "reg_razlicita",
                         "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka", "najnoviji_live", "bez_live", "imei", "sim"]}

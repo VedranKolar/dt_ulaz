@@ -476,7 +476,7 @@ function otvori(k){odabrana=k;samoProblem=false;sviVozaci=false;samoRR=F.poz==="
 function crtaj(){
   chips();bok();const str=location.hash==="#tvrtke"?"tvrtke":"pregled", L=filtrirano(), m=$("main");
   $("nav-pregled").className=str==="pregled"?"on":"";$("nav-tvrtke").className=str==="tvrtke"?"on":"";
-  $("sub").textContent="podaci od "+dat(D.danas)+" · prikazano "+nf(L.length)+" od "+nf(T.length)+" stavki";
+  $("sub").textContent="podaci od "+dat(D.danas)+(D.vrijeme?" "+D.vrijeme:"")+" · prikazano "+nf(L.length)+" od "+nf(T.length)+" stavki";
   const y=document.querySelector(".list")?document.querySelector(".list").scrollTop:0;
   m.replaceChildren();
   if(str==="pregled")m.append(...pregled(L));
