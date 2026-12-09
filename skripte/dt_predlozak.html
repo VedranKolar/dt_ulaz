@@ -178,7 +178,7 @@ T.forEach(t=>{t.hk=[...new Set(t.kart.map(k=>k[0]).filter(Boolean))];
 // ---------- filteri
 const uniq=f=>[...new Set(T.flatMap(f))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"hr"));
 function fill(id,label,vals){const s=$(id);s.append(el("option",{value:""},label+": svi"));vals.forEach(v=>s.append(el("option",{value:v,"data-l":v},v)));}
-fill("f-pak","Paket",uniq(t=>Object.keys(t.pak)));
+fill("f-pak","Paket",uniq(t=>Object.keys(t.pak)).filter(p=>p!=="-"));   // "-" = vozila bez paketa (stanje, za skidanje), nije paket
 fill("f-hot","Hotel",uniq(t=>t.hk));
 for(const o of $("f-vr").options)o.dataset.l=o.textContent;
 // Server, SoTah i Uređaj su gumbi s višestrukim odabirom (polje); ništa odabrano = bez filtera
