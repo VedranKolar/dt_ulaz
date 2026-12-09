@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DT pregled tvrtki</title>
+<meta name="claude:search" content="Pregled tvrtki i vozila po serveru: brojke stanja, popis tvrtki i kartica tvrtke s vozilima, karticama i izvještajima. Lijevo je izbornik s tražilicom i filterima, popis se može razvrstati i preuzeti kao Excel. Tamna nadzorna ploča (dashboard).">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{ /* jedna tamna tema; raspored: zaglavlje s filterima, ispod sažetak ili popis + kartica tvrtke */
+:root{ /* jedna tamna tema; raspored: lijevo izbornik s filterima, desno zaglavlje pa sažetak ili popis + kartica tvrtke */
   color-scheme:dark;
   --bg:#0e1621; --panel:#162130; --panel2:#1c2a3c; --line:#2a3b52; --ink:#e6edf5; --mute:#8fa3ba;
   --accent:#3d9bf0; --ok:#3fb984; --warn:#e3a53b; --bad:#ec5f67;
@@ -18,24 +19,48 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:1500px;margin:0 auto;padding:0 16px 48px}
-header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0 10px;display:flex;flex-direction:column;gap:10px}
-.brand{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.app{display:flex;align-items:flex-start}
+.wrap{flex:1 1 auto;min-width:0;max-width:1500px;margin:0 auto;padding:0 16px 48px}
+.side{flex:0 0 272px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px 14px 24px;display:flex;flex-direction:column;gap:6px}
+body.nos .side{display:none}
+.side h4{font:600 12px/1.3 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
+.side input,.side select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
+.side input[type=date]{color-scheme:dark}
+.side input#f-q{font-size:16px;padding:10px 12px;border:1.5px solid var(--accent);border-radius:8px;background:var(--panel2)}
+.side input#f-q::placeholder{color:var(--mute)}
+.side-x{display:none;align-self:flex-end}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;background:none;border:1px solid var(--line);border-radius:6px;padding:4px 8px;color:var(--mute);cursor:pointer;font-size:12.5px}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--panel2);border-color:var(--accent);color:var(--ink)}
+.pz{display:flex;flex-direction:column;gap:1px}
+.pz button{display:flex;justify-content:space-between;gap:10px;background:none;border:0;border-radius:6px;padding:5px 8px;text-align:left;cursor:pointer;font-size:13px}
+.pz button:hover{background:var(--panel2)}
+.pz button.on{background:var(--panel2);box-shadow:inset 2px 0 0 var(--accent)}
+.pz button span:last-child{font-variant-numeric:tabular-nums}
+.pz .bad span:last-child{color:var(--bad)} .pz .warn span:last-child{color:var(--warn)}
+.pz button.nula,.pz button.nula span:last-child{color:var(--mute)}
+.dr{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;color:var(--mute);font-size:12.5px}
+.pg{display:flex;flex-wrap:wrap;gap:6px}
+.pg span{display:inline-flex;gap:2px}
+.pgn{display:flex;gap:6px} .pgn[hidden]{display:none}
+.tb{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.tb:hover{color:var(--ink)}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0 10px;display:flex;flex-direction:column;gap:6px}
+.brand{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .brand h1{font:600 20px/1.2 var(--disp);margin:0;letter-spacing:.02em}
 .brand .sub{color:var(--mute);font-size:12px}
 nav{display:flex;gap:4px;margin-left:auto}
 nav a{padding:6px 14px;border-radius:6px;color:var(--mute);text-decoration:none;font-weight:500;border:1px solid transparent}
 nav a.on{color:var(--ink);background:var(--panel2);border-color:var(--line)}
-.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.filters input,.filters select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
-.filters input{flex:1 1 220px}
-.filters select{flex:0 1 150px}
-.filters label.dl{display:inline-flex;gap:6px;align-items:center;color:var(--mute);font-size:12.5px}
-.filters label.dl input{flex:0 0 auto;color-scheme:dark}
-.filters button{background:none;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--mute);cursor:pointer}
-.filters button:hover{color:var(--ink)}
+.tgs{display:flex;flex-direction:column;gap:14px}
+.tgr h4{font:500 12.5px/1.3 var(--body);color:var(--mute);margin:0 0 6px}
+th.srt button{all:unset;cursor:pointer} th.srt button:hover{color:var(--ink)} th.srt button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.exp{background:none;border:0;padding:0 2px;color:var(--mute);cursor:pointer}
+tr.vd td{background:var(--bg)}
+.dhs{position:sticky;top:var(--hh,0px);z-index:4}
 h2{font:600 15px/1.3 var(--disp);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:26px 0 10px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tile{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px}
 button.tile{cursor:pointer}
 button.tile:hover{background:var(--panel2)}
@@ -60,7 +85,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tr.row{cursor:pointer} tr.row:hover td{background:var(--panel2)} tr.sel td{background:var(--panel2)}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid var(--line);white-space:nowrap;margin:1px 2px 1px 0}
 .pill.bad{border-color:var(--bad);color:var(--bad)} .pill.warn{border-color:var(--warn);color:var(--warn)} .pill.ok{border-color:var(--ok);color:var(--ok)} .pill.acc{border-color:var(--accent);color:var(--accent)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
 .chips[hidden]{display:none}
 .chip{background:none;border:1px solid var(--line);border-radius:14px;padding:3px 11px;cursor:pointer;color:inherit;font:inherit;font-size:12.5px}
 .chip:hover{border-color:var(--warn)} .chip.on{background:var(--warn);border-color:var(--warn);color:#1a1300;font-weight:600} .chip.clr{color:var(--mute);border-style:dashed}
@@ -85,43 +110,45 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:
   .back{display:inline-block}
   .list{max-height:none}
   header.top{position:static}
+  .dhs{top:0}
+  .side{position:fixed;left:0;top:0;bottom:0;z-index:10;width:min(300px,88vw);height:auto}
+  .side-x{display:inline-block}
 }
 </style>
 </head>
 <body>
+<div class="app">
+<aside class="side" id="side" aria-label="Filteri">
+  <button id="side-x" type="button" class="tb side-x">Zatvori</button>
+  <input id="f-q" type="search" placeholder="Traži tvrtku, OIB, vozilo…" title="Naziv, OIB, grupa, vozilo ili komercijalist" aria-label="Traži naziv, OIB, grupu, vozilo ili komercijalista" autocomplete="off">
+  <div id="pg-box" hidden><h4>Spremljeni pogledi</h4><div class="pg" id="pg"></div></div>
+  <h4>Pozornost</h4><div class="pz" id="f-poz"></div>
+  <h4>Server</h4><div class="seg" id="f-srv"></div>
+  <h4>SoTah</h4><div class="seg" id="f-sotah"></div>
+  <h4>Grupe</h4>
+  <select id="f-vr" aria-label="Grupe"><option value="ki">Klijenti i IOS</option><option value="k">Samo klijenti (bez IOS)</option><option value="ios">Samo IOS grupe</option><option value="novi">Novi klijenti (po datumu ugradnje)</option><option value="odl">Za skidanje / privremeni prekid</option><option value="st">Stanje (AA_STANJE)</option><option value="sve">Sve grupe</option></select>
+  <h4>Paket, uređaj, hotel</h4>
+  <select id="f-pak" aria-label="Paket"></select><select id="f-ur" aria-label="Uređaj"></select><select id="f-hot" aria-label="Hotel"></select>
+  <h4>Ugradnja</h4>
+  <div class="dr"><label for="f-od">od</label><input id="f-od" type="date"><label for="f-do">do</label><input id="f-do" type="date"></div>
+  <h4>Spremi pogled</h4>
+  <div class="pgn" id="pg-form"><input id="pg-n" type="text" placeholder="S1 greške 90+" aria-label="Naziv pogleda" maxlength="30"><button id="pg-s" type="button" class="tb">Spremi</button></div>
+  <span id="pg-msg" class="mute" role="status" style="font-size:12px"></span>
+  <button id="f-reset" type="button" class="tb" style="margin-top:12px">Poništi filtere</button>
+</aside>
 <div class="wrap">
 <header class="top">
   <div class="brand">
+    <button id="side-tg" type="button" class="tb" aria-controls="side">Filteri</button>
     <h1>DT pregled tvrtki</h1><span class="sub" id="sub"></span>
     <nav><a href="#pregled" id="nav-pregled">Pregled</a><a href="#tvrtke" id="nav-tvrtke">Tvrtke</a></nav>
+    <button id="f-dl" type="button" class="tb dlbtn" hidden>Preuzmi odabrane (Excel)</button><span id="dl-msg" class="mute" role="status"></span>
   </div>
-  <div class="filters">
-    <input id="f-q" type="search" placeholder="Traži naziv, OIB, grupu, vozilo ili komercijalista" autocomplete="off">
-    <select id="f-srv"><option value="">Server: svi</option><option>S1</option><option>S2</option></select>
-    <select id="f-vr"><option value="ki">Grupe: klijenti i IOS</option><option value="k">Samo klijenti (bez IOS)</option><option value="ios">Samo IOS grupe</option><option value="novi">Novi klijenti (po datumu ugradnje)</option><option value="odl">Za skidanje / privremeni prekid</option><option value="st">Stanje (AA_STANJE)</option><option value="sve">Sve grupe</option></select>
-    <select id="f-pak"></select><select id="f-sotah"><option value="">SoTah: svi</option><option value="da">Ima SoTah</option><option value="ne">Bez SoTah-a</option></select><select id="f-ur"></select><select id="f-hot"></select>
-    <select id="f-poz">
-      <option value="">Pozornost: sve</option>
-      <option value="gr">Vozila u greškama preuzimanja</option>
-      <option value="g90">Greška očitanja 90 i više dana</option>
-      <option value="rr">Registracija različita od naziva vozila</option>
-      <option value="bl">Vozila bez Live podatka</option>
-      <option value="bp">Vozila bez procesiranog podatka</option>
-      <option value="ned">Nedostaje obavezni izvještaj</option>
-      <option value="k0">Kartica tvrtke istekla</option>
-      <option value="k30">Kartica tvrtke istječe za 30 dana</option>
-      <option value="k90">Kartica tvrtke istječe za 90 dana</option>
-      <option value="bezk">Bez kartice u Card Hotelu</option>
-      <option value="bezoib">Bez valjanog OIB-a</option>
-    </select>
-    <label class="dl">Ugradnja od <input id="f-od" type="date"></label>
-    <label class="dl">do <input id="f-do" type="date"></label>
-    <button id="f-reset" type="button">Poništi filtere</button>
-    <button id="f-dl" type="button" class="dlbtn" hidden>Preuzmi odabrane (Excel)</button><span id="dl-msg" class="mute" role="status"></span>
-  </div>
+  <div class="chips" id="akt" hidden></div>
   <div class="chips" id="chips" hidden></div>
 </header>
 <main id="main"></main>
+</div>
 </div>
 <script id="podaci" type="application/json">__PODACI__</script>
 <script>
@@ -141,20 +168,29 @@ T.forEach(t=>{t.hk=[...new Set(t.kart.map(k=>k[0]).filter(Boolean))];
   t.q=(t.naz+" "+t.naz2+" "+t.oib+" "+((t.sif&&t.sif.kom)||"")+" "+t.grupe.join(" ")+" "+t.v.map(v=>v[V.v]).join(" ")).toUpperCase();});
 // ---------- filteri
 const uniq=f=>[...new Set(T.flatMap(f))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"hr"));
-function fill(id,label,vals){const s=$(id);s.append(el("option",{value:""},label+": svi"));vals.forEach(v=>s.append(el("option",null,v)));}
+function fill(id,label,vals){const s=$(id);s.append(el("option",{value:""},label+": svi"));vals.forEach(v=>s.append(el("option",{value:v,"data-l":v},v)));}
 fill("f-pak","Paket",uniq(t=>Object.keys(t.pak)));
 fill("f-ur","Uređaj",uniq(t=>Object.keys(t.ur)));
 fill("f-hot","Hotel",uniq(t=>t.hk));
-const F={q:"",srv:"",vr:"ki",pak:"",sotah:"",ur:"",hot:"",poz:"",od:"",do:""}, F0=Object.assign({},F);
+for(const o of $("f-vr").options)o.dataset.l=o.textContent;
+// Server i SoTah su gumbi s višestrukim odabirom (polje); ništa odabrano ili sve odabrano = bez filtera
+const F0=()=>({q:"",srv:[],vr:"ki",pak:"",sotah:[],ur:"",hot:"",poz:"",od:"",do:""}), F=F0();
+const SEG={srv:[["S1","S1"],["S2","S2"]],sotah:[["da","Ima SoTah"],["ne","Bez SoTah-a"]]};
+const POZL=[["gr","Vozila u greškama preuzimanja","bad"],["g90","Greška očitanja 90 i više dana","bad"],["bp","Vozila bez procesiranog podatka","bad"],["rr","Registracija različita od naziva","warn"],
+  ["bl","Vozila bez Live podatka","warn"],["ned","Nedostaje obavezni izvještaj","warn"],["k0","Kartica tvrtke istekla","bad"],["bezk","Bez kartice u Card Hotelu","warn"],["bezoib","Bez valjanog OIB-a","warn"]];
 // razdoblje ugradnje: datum iz Opisa vozila; vozilo bez datuma je stara ugradnja (prije 2023.) i ne ulazi
 const uPer=d=>!!d&&(!F.od||d>=F.od)&&(!F.do||d<=F.do), imaPer=()=>!!(F.od||F.do);
 // t.odl = tvrtka ima samo vozila za skidanje / u prekidu: vidi se samo pod filterom "Za skidanje / privremeni prekid" i "Sve grupe"
 const VR={ki:t=>!t.stanje&&!t.odl,k:t=>!t.stanje&&!t.odl&&!t.ios,ios:t=>t.ios,odl:t=>t.nod>0,st:t=>t.stanje,sve:()=>true,novi:t=>!t.stanje&&!t.odl&&!!t.pu&&uPer(t.pu)};
-const POZ={g90:t=>t.ng90>0,rr:t=>t.nrr>0,bl:t=>t.nbl>0,gr:t=>t.ngr>0,bp:t=>t.nbp>0,ned:t=>t.ned.length>0,k0:t=>t.kmin!=null&&t.kmin<0,k30:t=>t.kmin!=null&&t.kmin>=0&&t.kmin<=30,
-  k90:t=>t.kmin!=null&&t.kmin>=0&&t.kmin<=90,bezk:t=>!t.kart.length&&!t.sios&&!t.stanje&&!t.odl,bezoib:t=>!t.oib&&!t.stanje&&!t.odl};
-function filtrirano(vr){const q=F.q.trim().toUpperCase();
-  return T.filter(t=>(!q||t.q.includes(q))&&(!F.srv||t.srv.includes(F.srv))&&VR[vr||F.vr](t)&&(!F.pak||t.pak[F.pak])&&(!F.sotah||(F.sotah==="da")===!!t.sotah)
-    &&(!F.ur||t.ur[F.ur])&&(!F.hot||t.hk.includes(F.hot))&&(!F.poz||POZ[F.poz](t))&&(F.poz!=="ned"||!NI.size||t.ned.some(x=>NI.has(x)))&&(F.vr==="novi"||!imaPer()||t.v.some(v=>uPer(v[V.du]))));}
+const POZ={g90:t=>t.ng90>0,rr:t=>t.nrr>0,bl:t=>t.nbl>0,gr:t=>t.ngr>0,bp:t=>t.nbp>0,ned:t=>t.ned.length>0,k0:t=>t.kmin!=null&&t.kmin<0,
+  bezk:t=>!t.kart.length&&!t.sios&&!t.stanje&&!t.odl,bezoib:t=>!t.oib&&!t.stanje&&!t.odl};
+// tvrtke koje odgovaraju tražilici računaju se jednom po upisu (brojke uz filtere zovu filtrirano() više puta)
+let qk="", TQ=T;
+function baza(){const q=F.q.trim().toUpperCase();if(q!==qk){qk=q;TQ=q?T.filter(t=>t.q.includes(q)):T;}return TQ;}
+// o = zamjena pojedinog filtera (za brojke uz opcije), npr. filtrirano({poz:"gr"})
+function filtrirano(o){const G=o?Object.assign({},F,o):F;
+  return baza().filter(t=>(!G.srv.length||t.srv.some(s=>G.srv.includes(s)))&&VR[G.vr](t)&&(!G.pak||t.pak[G.pak])&&(G.sotah.length!==1||(G.sotah[0]==="da")===!!t.sotah)
+    &&(!G.ur||t.ur[G.ur])&&(!G.hot||t.hk.includes(G.hot))&&(!G.poz||POZ[G.poz](t))&&(G.poz!=="ned"||!NI.size||t.ned.some(x=>NI.has(x)))&&(G.vr==="novi"||!imaPer()||t.v.some(v=>uPer(v[V.du]))));}
 let odabrana=null, prikazano=150;
 // dodatni filter po izvještaju koji nedostaje (višestruki odabir), vrijedi samo uz Pozornost = Nedostaje obavezni izvještaj
 const NI=new Set(), IZV=["Greške","Tjedni","Rokovi","Napredna","Analiza"];
@@ -164,11 +200,65 @@ function chips(){const c=$("chips");c.hidden=F.poz!=="ned";if(c.hidden){NI.clear
     ...IZV.map(x=>el("button",{type:"button",class:"chip"+(NI.has(x)?" on":""),"aria-pressed":NI.has(x)?"true":"false",
       onclick:()=>{NI.has(x)?NI.delete(x):NI.add(x);prikazano=150;crtaj();}},x+" · "+nf(B.filter(t=>t.ned.includes(x)).length))),
     NI.size?el("button",{type:"button",class:"chip clr",onclick:()=>{NI.clear();prikazano=150;crtaj();}},"svi izvještaji"):el("span",{class:"mute"},"odaberi jedan ili više"));}
-for(const k in F){const e=$("f-"+k);e.addEventListener(k==="q"?"input":"change",()=>{F[k]=e.value;
-  if(k==="vr"&&F.vr==="novi"&&!imaPer()){F.do=D.danas;F.od=new Date(Date.parse(D.danas)-30*864e5).toISOString().slice(0,10);$("f-od").value=F.od;$("f-do").value=F.do;}
-  prikazano=150;$("dl-msg").textContent="";crtaj();});}
-$("f-reset").addEventListener("click",()=>{for(const k in F){F[k]=F0[k];$("f-"+k).value=F0[k];}NI.clear();prikazano=150;crtaj();});
-function postavi(k,v){F[k]=v;$("f-"+k).value=v;prikazano=150;location.hash="tvrtke";crtaj();}
+function promjena(){prikazano=150;$("dl-msg").textContent="";crtaj();}
+const POLJA=["q","vr","pak","ur","hot","od","do"];
+POLJA.forEach(k=>{const e=$("f-"+k);e.addEventListener(k==="q"?"input":"change",()=>{F[k]=e.value;
+  if(k==="vr"&&F.vr==="novi"&&!imaPer()){F.do=D.danas;F.od=new Date(Date.parse(D.danas)-30*864e5).toISOString().slice(0,10);}
+  promjena();});});
+for(const k in SEG)SEG[k].forEach(([v,l])=>$("f-"+k).append(el("button",{type:"button","data-v":v,"aria-pressed":"false",
+  onclick:()=>{const a=F[k],i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);promjena();}},l)));
+POZL.forEach(([v,l,c])=>$("f-poz").append(el("button",{type:"button",class:c,"data-v":v,"aria-pressed":"false",title:"Broj tvrtki uz ostale uključene filtere",
+  onclick:()=>{F.poz=F.poz===v?"":v;promjena();}},el("span",null,l),el("span",null,""))));
+$("f-reset").addEventListener("click",()=>{Object.assign(F,F0());NI.clear();promjena();});
+function postavi(k,v){F[k]=v;prikazano=150;location.hash="tvrtke";crtaj();}
+// uključeni filteri kao oznake u zaglavlju (vide se i kad je izbornik zatvoren); klik na oznaku gasi taj filter
+function aktivni(){const a=[], vr=[...$("f-vr").options].find(o=>o.value===F.vr);
+  if(F.q.trim())a.push(["„"+F.q.trim()+"”",()=>{F.q="";}]);
+  if(F.poz)a.push([POZL.find(x=>x[0]===F.poz)[1],()=>{F.poz="";}]);
+  F.srv.forEach(s=>a.push([s,()=>{F.srv.splice(F.srv.indexOf(s),1);}]));
+  F.sotah.forEach(s=>a.push([s==="da"?"Ima SoTah":"Bez SoTah-a",()=>{F.sotah.splice(F.sotah.indexOf(s),1);}]));
+  if(F.vr!=="ki")a.push([vr.dataset.l,()=>{F.vr="ki";}]);
+  if(F.pak)a.push(["Paket: "+F.pak,()=>{F.pak="";}]);
+  if(F.ur)a.push(["Uređaj: "+F.ur,()=>{F.ur="";}]);
+  if(F.hot)a.push(["Hotel: "+F.hot,()=>{F.hot="";}]);
+  if(F.od)a.push(["Ugradnja od "+dat(F.od),()=>{F.od="";}]);
+  if(F.do)a.push(["Ugradnja do "+dat(F.do),()=>{F.do="";}]);
+  return a;}
+// izbornik: stanje gumba, brojke uz svaku opciju (koliko tvrtki ostaje ako se ta opcija uključi uz ostale filtere) i oznake
+function bok(){
+  for(const k in SEG)for(const b of $("f-"+k).children){const on=F[k].includes(b.dataset.v);b.className=on?"on":"";b.setAttribute("aria-pressed",on);}
+  for(const b of $("f-poz").children){const v=b.dataset.v,n=filtrirano({poz:v}).length;
+    b.className=POZL.find(x=>x[0]===v)[2]+(F.poz===v?" on":"")+(n?"":" nula");b.setAttribute("aria-pressed",F.poz===v);b.lastChild.textContent=nf(n);}
+  for(const k of ["vr","pak","ur","hot"])for(const o of $("f-"+k).options)if(o.dataset.l)o.textContent=o.dataset.l+" ("+nf(filtrirano({[k]:o.value}).length)+")";
+  POLJA.forEach(k=>{const e=$("f-"+k);if(e.value!==F[k])e.value=F[k];});
+  const a=aktivni(), c=$("akt");c.hidden=!a.length;$("side-tg").textContent="Filteri"+(a.length?" · "+a.length:"");
+  c.replaceChildren(...a.map(x=>el("button",{type:"button",class:"chip",title:"Isključi filter",onclick:()=>{x[1]();promjena();}},x[0]+" ×")),
+    ...(a.length>1?[el("button",{type:"button",class:"chip clr",onclick:()=>{Object.assign(F,F0());NI.clear();promjena();}},"poništi sve")]:[]));}
+// izbornik se otvara i zatvara gumbom Filteri; na uskom ekranu je zatvoren dok se ne otvori
+let bokOn=!window.matchMedia("(max-width:900px)").matches;
+function visina(){document.documentElement.style.setProperty("--hh",document.querySelector("header.top").offsetHeight+"px");}
+function bokPrikaz(){document.body.classList.toggle("nos",!bokOn);$("side-tg").setAttribute("aria-expanded",bokOn);visina();}
+$("side-tg").addEventListener("click",()=>{bokOn=!bokOn;bokPrikaz();});
+$("side-x").addEventListener("click",()=>{bokOn=false;bokPrikaz();});
+window.addEventListener("resize",visina);
+// spremljeni pogledi: kombinacije filtera pod nazivom, samo u ovom pregledniku (localStorage); bez pohrane se obrazac ne prikazuje
+const PGK="dt_pogledi";let PG=[], pgOk=true;
+try{const p=JSON.parse(localStorage.getItem(PGK)||"[]");if(Array.isArray(p))PG=p.filter(x=>x&&x.n&&x.f);}catch(e){pgOk=false;}
+function pgPisi(){try{localStorage.setItem(PGK,JSON.stringify(PG));return true;}catch(e){return false;}}
+function pgUkljuci(p){const f=Object.assign(F0(),p.f);f.srv=Array.isArray(f.srv)?f.srv.slice():[];f.sotah=Array.isArray(f.sotah)?f.sotah.slice():[];
+  if(!VR[f.vr])f.vr="ki";if(f.poz&&!POZ[f.poz])f.poz="";Object.assign(F,f);NI.clear();(p.ni||[]).forEach(x=>NI.add(x));promjena();}
+function pgCrtaj(){$("pg-box").hidden=!PG.length;$("pg-form").hidden=!pgOk;if(!pgOk)$("pg-msg").textContent="Ovaj preglednik ne dopušta spremanje pogleda.";
+  $("pg").replaceChildren(...PG.map((p,i)=>el("span",null,el("button",{type:"button",class:"chip",title:"Uključi ove filtere",onclick:()=>pgUkljuci(p)},p.n),
+    el("button",{type:"button",class:"chip clr","aria-label":"Obriši pogled "+p.n,title:"Obriši pogled",onclick:()=>{PG.splice(i,1);pgPisi();pgCrtaj();}},"×"))));}
+$("pg-s").addEventListener("click",()=>{const n=$("pg-n").value.trim(), m=$("pg-msg");
+  if(!n){m.textContent="Upiši naziv pogleda.";return;}
+  if(!aktivni().length){m.textContent="Nijedan filter nije uključen.";return;}
+  const p={n,f:JSON.parse(JSON.stringify(F)),ni:[...NI]}, i=PG.findIndex(x=>x.n===n), stari=PG.slice();
+  if(i<0)PG.push(p);else PG[i]=p;
+  if(pgPisi()){$("pg-n").value="";m.textContent="Spremljeno u ovom pregledniku.";}else{PG=stari;m.textContent="Spremanje nije uspjelo.";}
+  pgCrtaj();});
+$("pg-n").addEventListener("input",()=>{$("pg-msg").textContent="";});
+$("pg-n").addEventListener("keydown",e=>{if(e.key==="Enter")$("pg-s").click();});
 
 // ---------- preuzimanje trenutno filtriranih tvrtki kao .xlsx (bez vanjskih biblioteka: ZIP bez kompresije)
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}
@@ -225,6 +315,7 @@ function bars(title,pairs,max){const m=max||Math.max(1,...pairs.map(p=>p[1]));
   return el("div",{class:"card"},el("h3",null,title),pairs.length?pairs.map(p=>el("div",{class:"bar"},el("span",{class:"l"},p[0]),
     el("span",null,el("i",{style:"width:"+Math.max(1,p[1]/m*100)+"%"+(p[2]?";background:var(--"+p[2]+")":"")})),el("span",{class:"n"},nf(p[1])))):el("div",{class:"mute"},"Nema podataka za odabrane filtere."));}
 function tile(n,label,cls,poz){return el(poz?"button":"div",{class:"tile "+(cls||""),type:poz?"button":null,title:poz?"Prikaži te tvrtke":null,onclick:poz?()=>(typeof poz==="function"?poz():postavi("poz",poz)):null},el("b",null,nf(n)),el("span",null,label));}
+const grupa=(naslov,...k)=>el("div",{class:"tgr"},el("h4",null,naslov),el("div",{class:"tiles"},k));
 function pregled(L){
   const sum=f=>L.reduce((a,t)=>a+f(t),0), cnt=f=>L.filter(f).length;
   const pak={},kod={},ned={};
@@ -239,15 +330,18 @@ function pregled(L){
     ["Card Hotel",I["Card Hotel"]?nf(I["Card Hotel"].redova)+" slotova":"nema"],["Artronic",I["Artronic"]?nf(I["Artronic"].redova)+" korisnika":"nema"]];
   return [
     el("h2",null,"Stanje"),
-    el("div",{class:"tiles"},
-      imaPer()?tile(sum(t=>t.v.filter(v=>uPer(v[V.du])).length),"vozila ugrađeno u razdoblju","ok"):null,
-      imaPer()?tile(cnt(t=>!t.stanje&&!!t.pu&&uPer(t.pu)),"novih klijenata u razdoblju","ok"):null,
-      tile(L.length,"tvrtki (po serveru)","acc"),tile(sum(t=>t.nv),"aktivnih vozila","acc"),
-      tile(sum(t=>t.ngr),"vozila u greškama preuzimanja","bad","gr"),tile(sum(t=>t.ng90),"vozila s greškom očitanja 90+ dana","bad crit","g90"),
-      tile(sum(t=>t.nrr),"vozila s registracijom različitom od naziva","warn","rr"),tile(sum(t=>t.nbl||0),"vozila bez Live podatka","warn","bl"),tile(sum(t=>t.nbp),"vozila bez procesiranog podatka","bad","bp"),
-      tile(cnt(POZ.ned),"tvrtki bez obaveznog izvještaja","warn","ned"),tile(cnt(POZ.k0),"tvrtki s isteklom karticom","bad","k0"),
-      tile(cnt(POZ.k30),"kartica tvrtke istječe za 30 dana","warn","k30"),
-      tile(filtrirano("odl").reduce((a,t)=>a+t.nod,0),"vozila za skidanje uređaja ili u prekidu","",()=>postavi("vr","odl"))),
+    el("div",{class:"tgs"},
+      grupa("Tvrtke i vozila",
+        imaPer()?tile(sum(t=>t.v.filter(v=>uPer(v[V.du])).length),"vozila ugrađeno u razdoblju","ok"):null,
+        imaPer()?tile(cnt(t=>!t.stanje&&!!t.pu&&uPer(t.pu)),"novih klijenata u razdoblju","ok"):null,
+        tile(L.length,"tvrtki (po serveru)","acc"),tile(sum(t=>t.nv),"aktivnih vozila","acc"),
+        tile(filtrirano({vr:"odl"}).reduce((a,t)=>a+t.nod,0),"vozila za skidanje uređaja ili u prekidu","",()=>postavi("vr","odl"))),
+      grupa("Problemi na vozilima",
+        tile(sum(t=>t.ngr),"vozila u greškama preuzimanja","bad","gr"),tile(sum(t=>t.ng90),"vozila s greškom očitanja 90+ dana","bad crit","g90"),
+        tile(sum(t=>t.nbp),"vozila bez procesiranog podatka","bad","bp"),tile(sum(t=>t.nbl||0),"vozila bez Live podatka","warn","bl"),
+        tile(sum(t=>t.nrr),"vozila s registracijom različitom od naziva","warn","rr")),
+      grupa("Izvještaji i kartice",
+        tile(cnt(POZ.ned),"tvrtki bez obaveznog izvještaja","warn","ned"),tile(cnt(POZ.k0),"tvrtki s isteklom karticom","bad","k0"))),
     el("h2",null,"Raspodjela"),
     el("div",{class:"grid2"},bars("Aktivna vozila po paketu",srt(pak)),bars("Vozila u greškama po kodu autorizacije",srt(kod).map(p=>[p[0],p[1],"bad"])),
       bars("Tvrtke kojima nedostaje izvještaj",srt(ned).map(p=>[p[0],p[1],"warn"])),
@@ -266,14 +360,23 @@ function pregled(L){
 // ---------- stranica Tvrtke
 function kartPill(t){if(t.kmin==null)return t.kart.length?pill("bez datuma"):el("span",{class:"mute"},"–");
   return pill(t.kmin<0?"istekla":t.kmin+" d",t.kmin<0?"bad":t.kmin<=30?"warn":t.kmin<=90?"acc":"ok");}
+// razvrstavanje popisa klikom na zaglavlje; bez odabira ostaje redoslijed iz podataka
+let sort={k:"",d:1};
+const SORT={naz:t=>t.naz,nv:t=>t.nv,ngr:t=>t.ngr,nbp:t=>t.nbp,kmin:t=>t.kmin,ned:t=>t.ned.length};
+function poredaj(L){if(!sort.k)return L;const f=SORT[sort.k];
+  return L.slice().sort((a,b)=>{const x=f(a),y=f(b);if(x==null||y==null)return (x==null)-(y==null);
+    return sort.d*(typeof x==="string"?x.localeCompare(y,"hr"):x-y)||a.naz.localeCompare(b.naz,"hr");});}
+const sth=(l,k,num)=>el("th",{class:(num?"n ":"")+"srt","aria-sort":sort.k===k?(sort.d>0?"ascending":"descending"):null},
+  el("button",{type:"button",title:"Razvrstaj",onclick:()=>{if(sort.k===k)sort.d=-sort.d;else sort={k,d:k==="naz"||k==="kmin"?1:-1};prikazano=150;crtaj();}},l+(sort.k===k?(sort.d>0?" ▲":" ▼"):"")));
 function popis(L){
+  L=poredaj(L);
   const rows=L.slice(0,prikazano).map(t=>el("tr",{class:"row"+(t.k===odabrana?" sel":""),onclick:()=>otvori(t.k)},
     el("td",null,t.naz,el("div",{class:"mute",style:"font-size:12px"},(t.oib||"bez OIB-a")+" · "+t.srv.join("+")+(t.oba?" · na oba servera":"")+(t.pu?" · prva ugradnja "+dat(t.pu):"")+(t.nod?" · za skidanje / prekid: "+nf(t.nod):""))),
     el("td",{class:"n"},nf(t.nv)),el("td",{class:"n"},t.ngr?el("span",{class:"bad-t"},nf(t.ngr)):"0"),el("td",{class:"n"},t.nbp?el("span",{class:"bad-t"},nf(t.nbp)):"0"),
     el("td",null,kartPill(t)),el("td",null,t.ned.map(x=>pill(x,"warn")))));
   return el("div",{class:"card list"},el("h3",null,nf(L.length)+" tvrtki"),
-    L.length?el("div",{class:"tw"},el("table",null,el("thead",null,el("tr",null,el("th",null,"Tvrtka"),el("th",{class:"n"},"Vozila"),el("th",{class:"n"},"Greške"),
-      el("th",{class:"n"},"Bez proc."),el("th",null,"Kartica"),el("th",null,"Nedostaje"))),el("tbody",null,rows))):el("div",{class:"empty"},"Nijedna tvrtka ne odgovara filterima."),
+    L.length?el("div",{class:"tw"},el("table",null,el("thead",null,el("tr",null,sth("Tvrtka","naz"),sth("Vozila","nv",1),sth("Greške","ngr",1),
+      sth("Bez proc.","nbp",1),sth("Kartica","kmin"),sth("Nedostaje","ned"))),el("tbody",null,rows))):el("div",{class:"empty"},"Nijedna tvrtka ne odgovara filterima."),
     L.length>prikazano?el("button",{class:"more",type:"button",onclick:()=>{prikazano+=300;crtaj();}},"Prikaži još ("+nf(L.length-prikazano)+")"):null);
 }
 let samoProblem=false, sviVozaci=false, samoRR=false, samoG90=false, samoBL=false;
@@ -281,12 +384,14 @@ function detalj(t){
   if(!t)return el("div",{class:"card detail"},el("div",{class:"empty"},"Odaberi tvrtku s popisa ili je potraži po nazivu, OIB-u ili vozilu."));
   const s=t.sif, a=t.art, dn=D.danas;
   const kv=(l,v)=>el("div",null,el("span",null,l),v||"–");
-  const glava=el("div",{class:"card dh"},
+  // naziv i oznake tvrtke ostaju zalijepljeni ispod zaglavlja dok se kartica pomiče
+  const glava=el("div",{class:"card dh dhs"},
     el("button",{class:"more back",type:"button",onclick:()=>{odabrana=null;crtaj();}},"← Natrag na popis"),
     el("h2",null,t.naz),
     el("div",null,t.oib?pill("OIB "+t.oib):(t.stanje?null:pill("bez valjanog OIB-a","bad")),t.srv.map(x=>pill(x,"acc")),t.oba?pill("na oba servera","warn"):null,t.sotah?pill("SoTah","ok"):null,t.ios?pill(t.sios?"IOS grupa":"ima IOS grupu","warn"):null,
-      t.nod?pill("za skidanje / prekid · "+nf(t.nod)+(t.odl?"":" od "+nf(t.nuk))+" vozila","bad"):null,t.stanje?pill("stanje uređaja"):null,s||t.stanje?null:pill("nema u šifrarniku","warn")),
-    el("div",{class:"kv",style:"margin-top:6px"},kv("Šifra partnera",s&&s.sifra),kv("Status u šifrarniku",s&&s.status),kv("Grad",s&&s.grad),kv("Komercijalist",s&&s.kom),
+      t.nod?pill("za skidanje / prekid · "+nf(t.nod)+(t.odl?"":" od "+nf(t.nuk))+" vozila","bad"):null,t.stanje?pill("stanje uređaja"):null,s||t.stanje?null:pill("nema u šifrarniku","warn")));
+  const osn=el("div",{class:"card"},
+    el("div",{class:"kv"},kv("Šifra partnera",s&&s.sifra),kv("Status u šifrarniku",s&&s.status),kv("Grad",s&&s.grad),kv("Komercijalist",s&&s.kom),
       kv("Prva ugradnja",t.stanje?"":(t.pu?dat(t.pu):"prije 2023. ili bez datuma ("+t.nbd+" vozila bez datuma)")),kv("Naziv u SkyTracku",t.naz2),kv("E-mail tvrtke",t.mail),kv("Grupe vozila",t.grupe.join(", "))));
   const tiles=el("div",{class:"tiles"},tile(t.nv,"aktivnih vozila od "+nf(t.nuk),"acc"),tile(t.ngr,"u greškama preuzimanja",t.ngr?"bad":"ok"),tile(t.nbp,"bez procesiranog podatka",t.nbp?"bad":"ok"),
     tile(t.nbo,"bez očitanja tahografa",t.nbo?"warn":"ok"),tile(t.nvz,"vozača",""));
@@ -309,25 +414,37 @@ function detalj(t){
   const vv=t.v.filter(v=>(!samoProblem||prob(v))&&(!samoRR||v[V.rr])&&(!samoG90||v[V.g90])&&(!samoBL||v[V.bl])).sort((x,y)=>(y[V.g90]||0)-(x[V.g90]||0)||(y[V.kod]!=null)-(x[V.kod]!=null)||x[V.v].localeCompare(y[V.v]));
   const nrr=t.v.filter(v=>v[V.rr]).length, ng90=t.v.filter(v=>v[V.g90]).length, nbl=t.v.filter(v=>v[V.bl]).length;
   const chk=(id,on,postavi_,tekst)=>el("label",{class:"chk"},el("input",{type:"checkbox",id:id,checked:on?"":null,onchange:e=>{postavi_(e.target.checked);crtaj();}}),tekst);
+  // tablica vozila: glavni stupci u retku, ostalo se otvara klikom na red
+  const crta=()=>el("span",{class:"mute"},"–");
+  const vise=v=>el("tr",{class:"vd"},el("td",null),el("td",{colspan:"8"},el("div",{class:"kv",style:"max-width:600px"},
+    kv("VIN",v[V.vin]?el("span",{style:"font-family:ui-monospace,Consolas,monospace;font-size:12.5px"},v[V.vin]):null),
+    kv("Marka i model",[v[V.mv]?v[V.mv]+" (po VIN-u)":null,v[V.mm]?"SkyTrack: "+v[V.mm]:null].filter(Boolean).join(" · ")),
+    kv("Uređaj",v[V.u]),
+    kv("Istek baždarenja",v[V.ib]?(v[V.ib]<dn?pill(dat(v[V.ib]),"bad"):dat(v[V.ib])):null),
+    kv("Kartica poduzeća (tahograf)",v[V.kp]?[kh.size?pill(v[V.kp],kh.has(v[V.kp].slice(0,13))?"ok":"warn"):v[V.kp],v[V.np]?" "+v[V.np]:null]:null),
+    kv("Zahtjevi (uspješni / svi)",v[V.z]===""?null:(v[V.ok]===0?el("span",{class:"bad-t"},"0 / "+v[V.z]):v[V.ok]+" / "+v[V.z])),
+    kv("Zadnje procesirano",dat(v[V.zad])),
+    kv("Opis",v[V.op]))));
+  const red=v=>{const gumb=el("button",{type:"button",class:"exp","aria-label":"Ostali podaci o vozilu "+v[V.v],"aria-expanded":"false"},"▸");
+    const tr=el("tr",{class:"row",onclick:()=>{const n=tr.nextSibling, otv=!(n&&n.className==="vd");
+        if(otv)tr.after(vise(v));else n.remove();gumb.textContent=otv?"▾":"▸";gumb.setAttribute("aria-expanded",otv);}},
+      el("td",null,gumb),
+      el("td",null,v[V.v],el("div",{class:"mute",style:"font-size:12px"},v[V.s]+(t.grupe.length>1?" · "+v[V.g]:""))),
+      el("td",null,v[V.rg]?(v[V.rr]?[pill(v[V.rg],"warn"),el("div",{class:"mute",style:"font-size:12px"},"različito od naziva")]:v[V.rg]):crta()),
+      el("td",null,v[V.du]?(imaPer()&&uPer(v[V.du])?pill(dat(v[V.du]),"ok"):dat(v[V.du])):crta()),el("td",null,v[V.p]),
+      el("td",null,v[V.st]==="Aktivno"?"Aktivno":pill(v[V.st],"warn"),v[V.oz]?el("div",{style:"margin-top:3px"},pill(v[V.oz],"bad")):null,
+        v[V.ib]&&v[V.ib]<dn?el("div",{style:"margin-top:3px"},pill("baždarenje isteklo","bad")):null,
+        v[V.z]!==""&&v[V.ok]===0?el("div",{class:"bad-t",style:"font-size:12px;margin-top:3px"},"zahtjevi 0 / "+v[V.z]):null),
+      el("td",null,v[V.kod]==null?crta():[pill(v[V.kod]===""?"bez koda":"kod "+v[V.kod],"bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.pn]?"naredba "+dat(v[V.pn]):"naredba nije primljena"),
+        v[V.g90]?el("div",{style:"margin-top:3px"},pill("90+ dana","bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.gd]===""?"bez preuzimanja i bez datuma ugradnje":nf(v[V.gd])+" dana bez preuzimanja")):null]),
+      el("td",null,v[V.bez]?pill("nema očitanja","warn"):(v[V.zp]?[dat(v[V.zp]),v[V.pu]?el("div",{class:"mute",style:"font-size:12px"},"prije ugradnje – podaci s tahografa još nisu skinuti"):null]:crta())),
+      el("td",null,v[V.live]?dat(v[V.live]):(v[V.bl]?pill("nema","warn"):crta())));
+    return tr;};
   const vozila=el("div",{class:"card"},el("h3",null,"Vozila ("+nf(vv.length)+")",ng90?[" ",pill(nf(ng90)+" s greškom 90+ dana","bad")]:null,nrr?[" ",pill(nf(nrr)+" s različitom registracijom","warn")]:null,nbl?[" ",pill(nf(nbl)+" bez Live podatka","warn")]:null,
       chk("chk-problem",samoProblem,x=>samoProblem=x,"samo s problemom"),chk("chk-g90",samoG90,x=>samoG90=x,"samo greška 90+ dana"),chk("chk-rr",samoRR,x=>samoRR=x,"samo različita registracija"),chk("chk-bl",samoBL,x=>samoBL=x,"samo bez Live podatka")),
-    el("div",{class:"tw",style:"max-height:520px;overflow:auto"},el("table",null,el("thead",null,el("tr",null,["Vozilo (naziv u SkyTracku)","Registracija (tahograf)","VIN, marka i model","Ugradnja","Paket","Uređaj","Status","Greška preuzimanja","Zadnje preuzimanje","Najnoviji Live podatak","Istek baždarenja","Kartica poduzeća (tahograf)","Zahtjevi","Zadnje procesirano","Opis"].map(x=>el("th",null,x)))),
-      el("tbody",null,vv.map(v=>el("tr",null,
-        el("td",null,v[V.v],el("div",{class:"mute",style:"font-size:12px"},v[V.s]+(t.grupe.length>1?" · "+v[V.g]:""))),
-        el("td",null,v[V.rg]?(v[V.rr]?[pill(v[V.rg],"warn"),el("div",{class:"mute",style:"font-size:12px"},"različito od naziva")]:v[V.rg]):el("span",{class:"mute"},"–")),
-        el("td",null,v[V.vin]?[el("span",{style:"font-family:ui-monospace,Consolas,monospace;font-size:12.5px"},v[V.vin]),
-          (v[V.mv]||v[V.mm])?el("div",{class:"mute",style:"font-size:12px"},[v[V.mv]?v[V.mv]+" (po VIN-u)":null,v[V.mm]?"SkyTrack: "+v[V.mm]:null].filter(Boolean).join(" · ")):null]
-          :(v[V.mm]?el("span",{class:"mute"},"SkyTrack: "+v[V.mm]):el("span",{class:"mute"},"–"))),
-        el("td",null,v[V.du]?(imaPer()&&uPer(v[V.du])?pill(dat(v[V.du]),"ok"):dat(v[V.du])):el("span",{class:"mute"},"–")),el("td",null,v[V.p]),el("td",null,v[V.u]),
-        el("td",null,v[V.st]==="Aktivno"?"Aktivno":pill(v[V.st],"warn"),v[V.oz]?el("div",{style:"margin-top:3px"},pill(v[V.oz],"bad")):null),
-        el("td",null,v[V.kod]==null?el("span",{class:"mute"},"–"):[pill(v[V.kod]===""?"bez koda":"kod "+v[V.kod],"bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.pn]?"naredba "+dat(v[V.pn]):"naredba nije primljena"),
-          v[V.g90]?el("div",{style:"margin-top:3px"},pill("90+ dana","bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.gd]===""?"bez preuzimanja i bez datuma ugradnje":nf(v[V.gd])+" dana bez preuzimanja")):null]),
-        el("td",null,v[V.bez]?pill("nema očitanja","warn"):(v[V.zp]?[dat(v[V.zp]),v[V.pu]?el("div",{class:"mute",style:"font-size:12px"},"prije ugradnje – podaci s tahografa još nisu skinuti"):null]:el("span",{class:"mute"},"–"))),
-        el("td",null,v[V.live]?dat(v[V.live]):(v[V.bl]?pill("nema","warn"):el("span",{class:"mute"},"–"))),
-        el("td",null,v[V.ib]?(v[V.ib]<dn?pill(dat(v[V.ib]),"bad"):dat(v[V.ib])):el("span",{class:"mute"},"–")),
-        el("td",null,v[V.kp]?[kh.size?pill(v[V.kp],kh.has(v[V.kp].slice(0,13))?"ok":"warn"):v[V.kp],v[V.np]?el("div",{class:"mute",style:"font-size:12px"},v[V.np]):null]:el("span",{class:"mute"},"–")),
-        el("td",{class:"n"},v[V.z]===""?el("span",{class:"mute"},"–"):(v[V.ok]===0?el("span",{class:"bad-t"},"0 / "+v[V.z]):v[V.ok]+" / "+v[V.z])),
-        el("td",null,dat(v[V.zad])||el("span",{class:"mute"},"–")),el("td",{class:"mute",style:"min-width:160px"},v[V.op])))))));
+    el("p",{class:"mute",style:"clear:both;margin:0 0 8px;font-size:12.5px"},"Klik na vozilo otvara ostale podatke: VIN, uređaj, baždarenje, karticu poduzeća, zahtjeve i opis."),
+    el("div",{class:"tw",style:"max-height:520px;overflow:auto"},el("table",null,el("thead",null,el("tr",null,["","Vozilo (naziv u SkyTracku)","Registracija (tahograf)","Ugradnja","Paket","Status","Greška preuzimanja","Zadnje preuzimanje","Najnoviji Live podatak"].map(x=>el("th",null,x)))),
+      el("tbody",null,vv.map(red)))));
   const za90=new Date(Date.parse(dn)+90*864e5).toISOString().slice(0,10);
   const vzL=sviVozaci?t.voz:t.voz.filter(x=>x[1]&&x[1]<=za90);
   const vozaci=el("div",{class:"card"},el("h3",null,"Vozači ("+nf(t.nvz)+")",
@@ -335,11 +452,11 @@ function detalj(t){
     vzL.length?el("div",{class:"tw",style:"max-height:360px;overflow:auto"},el("table",null,el("thead",null,el("tr",null,el("th",null,"Ime i prezime"),el("th",null,"Istek kartice vozača"))),
       el("tbody",null,vzL.map(x=>el("tr",null,el("td",null,x[0]),el("td",null,!x[1]?el("span",{class:"mute"},"nema kartice"):x[1]<dn?pill(dat(x[1])+" istekla","bad"):x[1]<=za90?pill(dat(x[1]),"warn"):dat(x[1]))))))):
       el("div",{class:"mute"},t.nvz?"Nijedna vozačka kartica ne istječe u sljedećih 90 dana.":"Nema vozača spojenih na grupe ove tvrtke."));
-  return el("div",{class:"detail"},glava,tiles,el("div",{class:"grid2"},kart,izv,ugovor,pak),vozila,vozaci);
+  return el("div",{class:"detail"},glava,osn,tiles,el("div",{class:"grid2"},kart,izv,ugovor,pak),vozila,vozaci);
 }
 function otvori(k){odabrana=k;samoProblem=false;sviVozaci=false;samoRR=F.poz==="rr";samoG90=F.poz==="g90";samoBL=F.poz==="bl";if(location.hash!=="#tvrtke")location.hash="tvrtke";else crtaj();window.scrollTo(0,0);}
 function crtaj(){
-  chips();const str=location.hash==="#tvrtke"?"tvrtke":"pregled", L=filtrirano(), m=$("main");
+  chips();bok();const str=location.hash==="#tvrtke"?"tvrtke":"pregled", L=filtrirano(), m=$("main");
   $("nav-pregled").className=str==="pregled"?"on":"";$("nav-tvrtke").className=str==="tvrtke"?"on":"";
   $("sub").textContent="podaci od "+dat(D.danas)+" · prikazano "+nf(L.length)+" od "+nf(T.length)+" stavki";
   const y=document.querySelector(".list")?document.querySelector(".list").scrollTop:0;
@@ -347,8 +464,9 @@ function crtaj(){
   if(str==="pregled")m.append(...pregled(L));
   else{const t=T.find(x=>x.k===odabrana)||null;m.append(el("div",{class:"split"+(t?" has":"")},popis(L),detalj(t)));
     const l=document.querySelector(".list");if(l)l.scrollTop=y;}
+  visina();
 }
-window.addEventListener("hashchange",crtaj);crtaj();
+window.addEventListener("hashchange",crtaj);pgCrtaj();bokPrikaz();crtaj();
 })();
 </script>
 </body>
