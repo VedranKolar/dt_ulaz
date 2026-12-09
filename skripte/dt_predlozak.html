@@ -382,7 +382,7 @@ function popis(L){
 let samoProblem=false, sviVozaci=false, samoRR=false, samoG90=false, samoBL=false;
 function detalj(t){
   if(!t)return el("div",{class:"card detail"},el("div",{class:"empty"},"Odaberi tvrtku s popisa ili je potraži po nazivu, OIB-u ili vozilu."));
-  const s=t.sif, a=t.art, dn=D.danas;
+  const s=t.sif, dn=D.danas;
   const kv=(l,v)=>el("div",null,el("span",null,l),v||"–");
   // naziv i oznake tvrtke ostaju zalijepljeni ispod zaglavlja dok se kartica pomiče
   const glava=el("div",{class:"card dh dhs"},
@@ -395,8 +395,6 @@ function detalj(t){
       kv("Prva ugradnja",t.stanje?"":(t.pu?dat(t.pu):"prije 2023. ili bez datuma ("+t.nbd+" vozila bez datuma)")),kv("Naziv u SkyTracku",t.naz2),kv("E-mail tvrtke",t.mail),kv("Grupe vozila",t.grupe.join(", "))));
   const tiles=el("div",{class:"tiles"},tile(t.nv,"aktivnih vozila od "+nf(t.nuk),"acc"),tile(t.ngr,"u greškama preuzimanja",t.ngr?"bad":"ok"),tile(t.nbp,"bez procesiranog podatka",t.nbp?"bad":"ok"),
     tile(t.nbo,"bez očitanja tahografa",t.nbo?"warn":"ok"),tile(t.nvz,"vozača",""));
-  const ugovor=el("div",{class:"card"},el("h3",null,"Ugovor i usluge (Artronic)"),a?el("div",{class:"kv"},kv("Paket",a.paket),kv("LIVE / DTGPS",a.vrsta),kv("Početak",a.poc),kv("Kraj",a.kraj),
-    kv("Obnova",[a.ob,a.ob2].filter(Boolean).join(", ")),kv("ChaSK usluge",a.chask),kv("Napomena",a.nap)):el("div",{class:"mute"},"Tvrtka nije u Artronic bazi."));
   const pak=el("div",{class:"card"},el("h3",null,"Paketi i uređaji"),el("div",null,Object.entries(t.pak).map(([p,n])=>pill(p+" · "+n,"acc")),Object.entries(t.ur).map(([p,n])=>pill(p+" · "+n))));
   const kart=el("div",{class:"card"},el("h3",null,"Kartica tvrtke i hotel"),
     t.kart.length?el("div",{class:"tw"},el("table",null,el("thead",null,el("tr",null,["Hotel","Slot","Istek","Dana","Status","Broj kartice"].map(x=>el("th",null,x)))),
@@ -452,7 +450,7 @@ function detalj(t){
     vzL.length?el("div",{class:"tw",style:"max-height:360px;overflow:auto"},el("table",null,el("thead",null,el("tr",null,el("th",null,"Ime i prezime"),el("th",null,"Istek kartice vozača"))),
       el("tbody",null,vzL.map(x=>el("tr",null,el("td",null,x[0]),el("td",null,!x[1]?el("span",{class:"mute"},"nema kartice"):x[1]<dn?pill(dat(x[1])+" istekla","bad"):x[1]<=za90?pill(dat(x[1]),"warn"):dat(x[1]))))))):
       el("div",{class:"mute"},t.nvz?"Nijedna vozačka kartica ne istječe u sljedećih 90 dana.":"Nema vozača spojenih na grupe ove tvrtke."));
-  return el("div",{class:"detail"},glava,osn,tiles,el("div",{class:"grid2"},kart,izv,ugovor,pak),vozila,vozaci);
+  return el("div",{class:"detail"},glava,osn,tiles,el("div",{class:"grid2"},kart,izv,pak),vozila,vozaci);
 }
 function otvori(k){odabrana=k;samoProblem=false;sviVozaci=false;samoRR=F.poz==="rr";samoG90=F.poz==="g90";samoBL=F.poz==="bl";if(location.hash!=="#tvrtke")location.hash="tvrtke";else crtaj();window.scrollTo(0,0);}
 function crtaj(){
