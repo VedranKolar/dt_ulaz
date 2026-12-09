@@ -62,6 +62,8 @@ Jezik rada: hrvatski.
 - `dt_chask_export.py [S1|S2] [izlaz.xlsx]` (`--provjera`) – sirovi izvoz s ChaSK admin portala u Excel (Tvrtke, Korisnici, Vozači, Uređaji; samo čitanje, ista spremljena prijava). Bez argumenata radi oba servera u `ChaSK_export_S1/S2_GGGG-MM-DD.xlsx` (oko 2 min). Zamjena za skriptu koje u skillu `chask-export` od 8. 12. 2026. nema.
 - `dt_objava_provjera.py` (`--objavljeno`) – provjera prije objave artefakta: log od danas i bez greške, `index.html` jednak predlošku s podacima, brojke nisu pale ispod 80 % zadnje objave; ispisuje datume izvještaja i označava stare.
 
+- `premjesti_git_iz_OneDrive.ps1` (`-Premjesti`) – jednokratno premješta `.git` iz OneDrivea u `C:\git\DT_ulaz.git` (radne datoteke ostaju ovdje). Bez parametra samo provjerava; prije premještanja pauzirati OneDrive i zatvoriti Claude sesije i VS Code.
+
 ### Dnevni rad
 - **Jedan jutarnji zadatak** (Vedran, 9. 12. 2026.): oko 8:10 Claude zakazani zadatak „DT pregled tvrtki – jutarnje osvježavanje” (`dt-pregled-tvrtki-osvjezavanje`, u aplikaciji pod Scheduled) pokreće cijeli niz, radi provjeru i objavljuje `index.html` na artefakt „DT pregled tvrtki”. Radi samo dok je laptop budan i Claude aplikacija otvorena; ako laptop spava, pokrene se čim se probudi.
 - Windows zakazani zadatak „DT dnevno” (7:45, prozor s porukom koliko je nespojeno) je isključen 9. 12. 2026. jer je radio isti niz; nije obrisan i ne uključuje se bez Vedranovog zahtjeva.
