@@ -59,6 +59,7 @@ Jezik rada: hrvatski.
 - `dt_tablica.py dt_podaci.json DT_spojeno.xlsx` – Excel: Sažetak, Tvrtke, Nedostaje izvještaj, Nespojeno.
 - `dt_dashboard.py dt_podaci.json dt_predlozak.html index.html` – HTML dashboard „DT pregled tvrtki”.
 - `dt_dnevno.ps1` (`-BezPoruke`) – cijeli niz redom (pošta → priprema → tablica → dashboard) i prozor s porukom koliko je nespojeno.
+- `dt_chask_export.py [S1|S2] [izlaz.xlsx]` (`--provjera`) – sirovi izvoz s ChaSK admin portala u Excel (Tvrtke, Korisnici, Vozači, Uređaji; samo čitanje, ista spremljena prijava). Bez argumenata radi oba servera u `ChaSK_export_S1/S2_GGGG-MM-DD.xlsx` (oko 2 min). Zamjena za skriptu koje u skillu `chask-export` od 8. 12. 2026. nema.
 - `dt_objava_provjera.py` (`--objavljeno`) – provjera prije objave artefakta: log od danas i bez greške, `index.html` jednak predlošku s podacima, brojke nisu pale ispod 80 % zadnje objave; ispisuje datume izvještaja i označava stare.
 
 ### Dnevni rad
