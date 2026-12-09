@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DT tablica - iz dt_podaci.json (izlaz dt_priprema.py) radi DT_spojeno.xlsx: listovi Sažetak, Tvrtke, Nedostaje izvještaj, Nespojeno,
+"""DT tablica - iz dt_podaci.json (izlaz dt_priprema.py) radi DT_spojeno.xlsx: listovi Sažetak, Tvrtke, Nedostaje izvještaj, Vozila, Nespojeno,
 Kartice u hotelu bez vozila, Kartice u ladici, Ostaci na drugom serveru, Uređaji na oba servera.
 Verzija 2026-11-14. Upotreba:  python dt_tablica.py dt_podaci.json DT_spojeno.xlsx"""
 import sys,json,datetime as dt,collections
@@ -71,6 +71,19 @@ ws=wb.create_sheet('Tvrtke'); tab(ws,ZAG,R,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,
 i=ZAG.index('Nedostaje izvještaj')
 ws=wb.create_sheet('Nedostaje izvještaj'); N=sorted([r for r in R if r[i]],key=lambda r:-r[11])
 tab(ws,ZAG,N,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14])
+# --- Vozila (jedan red po vozilu; stupci se čitaju po nazivu iz D['vstupci'], pa novi stupac u pripremi ne pomiče postojeće)
+VS={n:i for i,n in enumerate(D['vstupci'])}
+def vp(v,n): return v[VS[n]] if n in VS and VS[n]<len(v) and v[VS[n]] not in ('',None) else None
+def dv(x):   # 'GGGG-MM-DD SS:MM' -> datum i vrijeme, 'GGGG-MM-DD' -> datum
+    if not x: return None
+    return dt.datetime.strptime(x,'%Y-%m-%d %H:%M') if len(x)>10 else dt.date.fromisoformat(x)
+VR=[[t['oib'] or None,t['naz'],vp(v,'s'),vp(v,'g'),vp(v,'v'),vp(v,'p'),vp(v,'u'),vp(v,'st'),vp(v,'registracija'),vp(v,'vin'),dat(vp(v,'datum_ugradnje')),
+     dat(vp(v,'zadnje_preuz')),dv(vp(v,'najnoviji_live')),dat(vp(v,'istek_bazd')),vp(v,'oznaka')] for t in TS for v in t['v']]
+ws=wb.create_sheet('Vozila')
+tab(ws,['OIB','Tvrtka','Server','Grupa vozila','Vozilo','Paket','Uređaj','Status','Registracija (tahograf)','VIN','Datum ugradnje','Zadnje preuzimanje','Najnoviji Live podatak','Istek baždarenja','Oznaka'],
+    VR,[14,42,7,36,18,20,14,12,16,20,13,13,18,13,22])
+for r in range(2,len(VR)+2): ws.cell(r,13).number_format='DD.MM.YYYY. HH:MM'
+ws.auto_filter.ref=f"A1:O{len(VR)+1}"
 ws=wb.create_sheet('Nespojeno')
 tab(ws,['Izvor','Server / OIB u izvoru','Naziv u izvoru','E-mail u izvještaju','Redova','Upisani ispravak','Napomena','Stanje'],
     [[e['izvor'],e['kljuc'],e['ime'],e['mail'] or None,e['n'],e['upis'] or None,e['nap'] or None,e['stanje'] or None] for e in sorted(D['nespojeno'],key=lambda e:(e['izvor'],-e['n']))],[28,18,46,34,8,34,40,44])
