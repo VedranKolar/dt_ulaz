@@ -8,3 +8,13 @@ arhiva/
 ~$*
 __pycache__/
 *.pyc
+
+# Izvozi s ChaSK portala i radne bilješke u korijenu mape (podaci o tvrtkama, korisnicima i vozačima)
+/*.json
+/*.txt
+# Pomoćne mape: Claude izlazi, predlošci dokumenata, probne provjere
+/Claude outputs/
+/Pomocni fileovi/
+/provjera_demo/
+*.zip
+*.docx
