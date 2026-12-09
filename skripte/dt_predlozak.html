@@ -398,7 +398,9 @@ function detalj(t){
   const glava=el("div",{class:"card dh dhs"},
     el("button",{class:"more back",type:"button",onclick:()=>{odabrana=null;crtaj();}},"← Natrag na popis"),
     el("h2",null,t.naz),
-    el("div",null,t.oib?pill("OIB "+t.oib):(t.stanje?null:pill("bez valjanog OIB-a","bad")),t.srv.map(x=>pill(x,"acc")),t.oba?pill("na oba servera","warn"):null,t.sotah?pill("SoTah","ok"):null,t.ios?pill(t.sios?"IOS grupa":"ima IOS grupu","warn"):null,
+    el("div",null,t.oib?pill("OIB "+t.oib):(t.stanje?null:pill("bez valjanog OIB-a","bad")),
+      t.scp.length?t.scp.map(x=>pill("SCP "+x[0]+" · "+x[1]+" · slot "+x[2],"ok")):(t.stanje?null:pill("nema aktivne SCP konekcije","warn")),
+      t.srv.map(x=>pill(x,"acc")),t.oba?pill("na oba servera","warn"):null,t.sotah?pill("SoTah","ok"):null,t.ios?pill(t.sios?"IOS grupa":"ima IOS grupu","warn"):null,
       t.nod?pill("za skidanje / prekid · "+nf(t.nod)+(t.odl?"":" od "+nf(t.nuk))+" vozila","bad"):null,t.stanje?pill("stanje uređaja"):null,s||t.stanje?null:pill("nema u šifrarniku","warn")));
   const osn=el("div",{class:"card"},
     el("div",{class:"kv"},kv("Šifra partnera",s&&s.sifra),kv("Status u šifrarniku",s&&s.status),kv("Grad",s&&s.grad),kv("Komercijalist",s&&s.kom),
@@ -410,8 +412,7 @@ function detalj(t){
     t.kart.length?el("div",{class:"tw"},el("table",null,el("thead",null,el("tr",null,["Hotel","Slot","Istek","Dana","Status","Broj kartice"].map(x=>el("th",null,x)))),
       el("tbody",null,t.kart.map(k=>el("tr",null,el("td",null,k[0]),el("td",null,k[1]),el("td",null,dat(k[2])),
         el("td",null,k[3]===""?"–":pill(k[3]<0?"istekla":k[3]+" d",k[3]<0?"bad":k[3]<=30?"warn":k[3]<=90?"acc":"ok")),el("td",null,k[4]),el("td",{class:"mute"},k[5])))))):
-      el("div",{class:t.sios||t.stanje||t.odl?"mute":"warn-t"},"Nema kartice u Card Hotelu."),
-    el("p",{style:"margin:10px 0 0"},el("span",{class:"mute"},"SCP konekcije: "),t.scp.length?t.scp.map(x=>pill(x[0]+" · "+x[1]+" · slot "+x[2],"ok")):el("span",{class:"warn-t"},"nema aktivne konekcije")));
+      el("div",{class:t.sios||t.stanje||t.odl?"mute":"warn-t"},"Nema kartice u Card Hotelu."));
   const izv=el("div",{class:"card"},el("h3",null,"Automatski izvještaji"),
     el("p",{style:"margin:0 0 6px"},el("span",{class:"mute"},"Uključeni: "),t.izv.length?t.izv.map(x=>pill(x,"ok")):"nijedan"),
     t.izvm&&t.izvm.length?el("p",{style:"margin:0 0 6px"},el("span",{class:"mute"},"Stižu na e-mail tvrtke pod drugim nazivom: "),t.izvm.map(x=>pill(x,"acc"))):null,
@@ -427,8 +428,10 @@ function detalj(t){
   // marka: jednom, bez ponavljanja; autobus po VIN-u kojem model u SkyTracku ne počinje s AUTOBUS dobiva oznaku
   const marka=v=>{const mv=v[V.mv]||"", mm=v[V.mm]||"", j=mv.replace(/\s*\(.*\)$/,""), l=mm.toLowerCase();
     const tekst=!mv?mm:!mm?j:l===j.toLowerCase()?j:l.includes(j.toLowerCase().split(/[\s-]/)[0])?mm:mm+" · VIN: "+j;
-    const bus=/EvoBus|Setra|Neoplan|autobus|Iveco Bus/.test(mv)&&!/^\s*autobus/i.test(mm);
-    return tekst||bus?[tekst,bus?[tekst?" ":null,pill("autobus po VIN-u, u SkyTracku bez oznake AUTOBUS","warn")]:null]:null;};
+    // autobus po VIN-u je u redu ako je marka u SkyTracku samo AUTOBUS ili počinje s AUTOBUS; tada se piše bez "VIN:"
+    const vinBus=/EvoBus|Setra|Neoplan|autobus|Iveco Bus/.test(mv), ok=vinBus&&/^\s*autobus/i.test(mm), bus=vinBus&&!ok;
+    const t2=ok?(l.includes(j.toLowerCase().split(/[\s-]/)[0])?mm:mm+" · "+j):tekst;
+    return t2||bus?[t2,bus?[t2?" ":null,pill("autobus po VIN-u, u SkyTracku bez oznake AUTOBUS","warn")]:null]:null;};
   // kartica poduzeća iz tahografa: ako je ista kao u Card Hotelu ne prikazuje se; ako nije, crveno "KP - broj"
   const kp=v=>{if(!v[V.kp]||(kh.size&&kh.has(v[V.kp].slice(0,13))))return null;
     return el("div",null,el("span",null,"Kartica poduzeća (tahograf)"),el("span",{class:kh.size?"bad-t":null,style:"display:inline;font-size:13px;color:"+(kh.size?"var(--bad)":"inherit")},"KP - "+v[V.kp]));};
