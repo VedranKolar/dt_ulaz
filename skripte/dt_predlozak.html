@@ -74,6 +74,8 @@ button.tile:hover{background:var(--panel2)}
 .bar i{display:block;height:10px;border-radius:2px;background:var(--accent);min-width:2px}
 .bar .n{text-align:right;font-variant-numeric:tabular-nums}
 .bar .l{overflow-wrap:anywhere}
+button.bar{width:100%;background:none;border:0;border-radius:4px;text-align:left;cursor:pointer;color:inherit;font-size:13px}
+button.bar:hover{background:var(--panel2)}
 .src{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 16px;font-size:12.5px}
 .src div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:3px 0}
 .src span:last-child{color:var(--mute);text-align:right}
@@ -322,7 +324,7 @@ $("f-dl").addEventListener("click",async()=>{
 });
 // ---------- stranica Pregled
 function bars(title,pairs,max){const m=max||Math.max(1,...pairs.map(p=>p[1]));
-  return el("div",{class:"card"},el("h3",null,title),pairs.length?pairs.map(p=>el("div",{class:"bar"},el("span",{class:"l"},p[0]),
+  return el("div",{class:"card"},el("h3",null,title),pairs.length?pairs.map(p=>el(p[3]?"button":"div",{class:"bar",type:p[3]?"button":null,title:p[3]?"Otvori tvrtku":null,onclick:p[3]||null},el("span",{class:"l"},p[0]),
     el("span",null,el("i",{style:"width:"+Math.max(1,p[1]/m*100)+"%"+(p[2]?";background:var(--"+p[2]+")":"")})),el("span",{class:"n"},nf(p[1])))):el("div",{class:"mute"},"Nema podataka za odabrane filtere."));}
 function tile(n,label,cls,poz){return el(poz?"button":"div",{class:"tile "+(cls||""),type:poz?"button":null,title:poz?"Prikaži te tvrtke":null,onclick:poz?()=>(typeof poz==="function"?poz():postavi("poz",poz)):null},el("b",null,nf(n)),el("span",null,label));}
 const grupa=(naslov,...k)=>el("div",{class:"tgr"},el("h4",null,naslov),el("div",{class:"tiles"},k));
@@ -332,7 +334,7 @@ function pregled(L){
   L.forEach(t=>{for(const p in t.pak)pak[p]=(pak[p]||0)+t.pak[p];t.ned.forEach(x=>ned[x]=(ned[x]||0)+1);
     t.v.forEach(v=>{if(v[V.kod]!=null){const k=v[V.kod]===""?"bez koda":"kod "+v[V.kod];kod[k]=(kod[k]||0)+1;}});});
   const srt=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
-  const topG=L.filter(t=>t.ngr).sort((a,b)=>b.ngr-a.ngr).slice(0,12);
+  const topBL=L.filter(t=>t.nbl).sort((a,b)=>b.nbl-a.nbl).slice(0,12);
   const I=D.izvori, sd=n=>I[n]&&I[n].datum?Object.entries(I[n].datum).sort().map(([s,d])=>s+" "+d).join(" · "):"";
   const izv=[["Pregled postavki",nf(I["Pregled postavki"].redova)+" vozila"],["Greške preuzimanja",sd("Greške preuzimanja")],["SCP konekcije",sd("SCP konekcije")+(I["SCP konekcije"].izvor?" ("+[...new Set(Object.values(I["SCP konekcije"].izvor))].join(", ")+")":"")],
     ["Pregled automatike",sd("Pregled automatike")],["Izvještaj prema tahografu",sd("Izvještaj prema tahografu")],["Stanje preuzimanja",sd("Stanje preuzimanja")],
@@ -351,12 +353,11 @@ function pregled(L){
         tile(sum(t=>t.nbp),"vozila bez procesiranog podatka","bad","bp"),tile(sum(t=>t.nbl||0),"vozila bez Live podatka","warn","bl"),
         tile(sum(t=>t.nrr),"vozila s registracijom različitom od naziva","warn","rr")),
       grupa("Izvještaji i kartice",
-        tile(cnt(POZ.ned),"tvrtki bez obaveznog izvještaja","warn","ned"),tile(cnt(POZ.k0),"tvrtki s isteklom karticom","bad","k0"))),
+        tile(cnt(POZ.ned),"nedostaje izvještaj","warn","ned"),tile(cnt(POZ.k0),"tvrtki s isteklom karticom","bad","k0"))),
     el("h2",null,"Raspodjela"),
     el("div",{class:"grid2"},bars("Aktivna vozila po paketu",srt(pak)),bars("Vozila u greškama po kodu autorizacije",srt(kod).map(p=>[p[0],p[1],"bad"])),
       bars("Tvrtke kojima nedostaje izvještaj",srt(ned).map(p=>[p[0],p[1],"warn"])),
-      el("div",{class:"card"},el("h3",null,"Najviše vozila u greškama"),el("div",{class:"tw"},el("table",null,el("tbody",null,topG.map(t=>el("tr",{class:"row",onclick:()=>otvori(t.k)},
-        el("td",null,t.naz),el("td",{class:"n"},nf(t.ngr)+" / "+nf(t.nv))))))))),
+      bars("Najviše vozila bez Live podatka",topBL.map(t=>[t.naz,t.nbl,"warn",()=>otvori(t.k)]))),
     el("h2",null,"Izvori i datum podataka"),
     el("div",{class:"card"},el("div",{class:"src"},izv.map(x=>el("div",null,el("span",null,x[0]),el("span",null,x[1]||"")))),
       el("p",{class:"mute",style:"margin:10px 0 0;font-size:12.5px"},"Datum izvještaja je vrijeme kad je stigao na mail, a ne datum iz naslova izvještaja."+
