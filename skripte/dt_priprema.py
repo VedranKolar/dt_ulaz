@@ -322,6 +322,7 @@ def glavno(mapa, danas):
                  "par": partner(d["Opis vozila"]), "op": d["Opis vozila"].replace("\n", "; ")[:110], "du": datum_ugradnje(d["Opis vozila"]),
                  "mail": mailovi(d.get("E-Mail tvrtke"), d.get("Adresa tvrtke")),      # pravi mail je u stupcu pored; dtd@ u "E-Mail tvrtke" znači uslugu SoTah
                  "sotah": "dtd@" + DT_MAIL in d.get("E-Mail tvrtke", "").lower(),
+                 "imei": str(d["IMEI"] or "").strip(), "sim": str(d.get("Data broj (CSD)") or "").strip(),      # SIM = stupac "Data broj (CSD)"
                  # uređaj se prepoznaje po početnim znamenkama IMEI-ja i vanjske šifre (bez X, crtica i dodataka na kraju)
                  "ur_id": {m.group(0) for x in (d["IMEI"], d.get("Vanjska šifra", "")) for m in [re.match(r"\d{14,}", str(x or "").strip())] if m}}
             voz.append(v); vidx.setdefault((s, norm(g), norm(d["Vozilo"])), v)
@@ -623,7 +624,7 @@ def glavno(mapa, danas):
                                          v.get("sp", {}).get("z", ""), v.get("sp", {}).get("ok", ""), v.get("sp", {}).get("zad", ""), v["du"],
                                          v.get("th", {}).get("kp", ""), v.get("th", {}).get("np", ""),
                                          v.get("th", {}).get("rg", ""), v.get("th", {}).get("vin", ""), v.get("th", {}).get("mm", ""), marka_po_vinu(v.get("th", {}).get("vin", "")),
-                                         reg_razlicita(v), v["pu"], v["gd"], v["g90"], v["ozn"], v.get("th", {}).get("live", ""), bez_live(v)] for v in t["v"]],   # novo polje ide na kraj: postojeći indeksi ostaju isti
+                                         reg_razlicita(v), v["pu"], v["gd"], v["g90"], v["ozn"], v.get("th", {}).get("live", ""), bez_live(v), v.get("imei", ""), v.get("sim", "")] for v in t["v"]],   # novo polje ide na kraj: postojeći indeksi ostaju isti
             "nbl": sum(bez_live(v) for v in vk), "nrr": sum(reg_razlicita(v) for v in vk), "ng90": sum(v["g90"] for v in vk), "npu": sum(v["pu"] for v in vk),
         })
     # novi klijent se gleda po OIB-u preko oba servera: prva ugradnja je najraniji datum, a prazna je ako ijedno vozilo nema datum
@@ -634,10 +635,10 @@ def glavno(mapa, danas):
         if t["oib"]: t["pu"] = "" if "" in pu[t["oib"]] else min(pu[t["oib"]])
     for e in rucno.values(): e["na"] = next((t["naz"] + " (" + t["srv"][0] + ")" for t in out if t["k"] == e["na"]), e["na"])
     out.sort(key=lambda t: (t["naz"].upper(), t["srv"]))
-    return {"danas": dn, "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "izdvojeno": izdvojeno, "dupli": dupli, "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
+    return {"danas": dn, "vrijeme": dt.datetime.now().strftime("%H:%M"), "izvori": izvori, "tvrtke": out, "nazivi": nazivi, "nespojeno": list(nesp.values()), "izdvojeno": izdvojeno, "dupli": dupli, "iskljuceno": list(isklj.values()), "rucno": list(rucno.values()),
             "vstupci": VC + ["kod", "primitak", "kontakt_h", "zadnje_preuz", "istek_bazd", "bez_ocitanja", "zahtjeva", "procesirano", "zadnje_proc", "datum_ugradnje", "kartica_poduzeca", "naziv_poduzeca",
                         "registracija", "vin", "marka_model", "marka_po_vinu", "reg_razlicita",
-                        "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka", "najnoviji_live", "bez_live"]}
+                        "preuzimanje_prije_ugradnje", "greska_dana", "greska_90", "oznaka", "najnoviji_live", "bez_live", "imei", "sim"]}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("mapa"); ap.add_argument("-o", "--izlaz", default="dt_podaci.json"); ap.add_argument("--danas", default="")
