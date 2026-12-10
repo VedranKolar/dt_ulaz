@@ -7,6 +7,7 @@ Jezik rada: hrvatski.
 - Ulazne datoteke se ne mijenjaju ni ne prepisuju. Jedina iznimka: `dt_mail_izvjestaji.ps1` i Power Automate flow „DT ulaz” smiju zamijeniti S1/S2 izvještaj novijim (prethodna verzija ide u `arhiva/`).
 - Iz `ARTRONIC_BAZA PODATAKA.xlsx` čita se samo list `SkyTrack_Korisnici`, BEZ stupaca USERNAME i PASSWORD. Ti se podaci ne ispisuju i ne šalju nikamo.
 - Izlazi nose datum u nazivu (`_GGGG-MM-DD`). Nova verzija istog dana zamjenjuje staru; ne raditi `_v2`, `_v3`, „kopija”, „backup”.
+- **S1 i S2 se nikad ne spajaju** (Vedran, 8. 12. 2026.): stavka s jednog servera (vozila, vozači, grupe, izvještaji) ne pribraja se tvrtki na drugom serveru, ni po istom nazivu ni po OIB-u. Tvrtka na oba servera je privremeno stanje (selidba). Što ima par samo na drugom serveru ide na popis „Ostaci na drugom serveru” za čišćenje u SkyTracku, ne u spojeno. Izvori koji nisu vezani uz server (Card Hotel, Artronic, šifrarnik) i dalje se po OIB-u vide na stavkama oba servera.
 - Ništa se ne briše bez izričite potvrde; staro ide u `arhiva/`.
 - Excel izlazi u stilu tvrtke (navy 172C56, crvena C12737; postojeći modul `skripte/chask_kontrola/dt_brand.py`). Skill `dt-excel-brand` je obrisan 8. 12. 2026.; novi brand skill je u izradi.
 - Izvan ove mape se ništa ne dira. Posebno: dijeljene mape `DT Razine - …` su timske, a „PPV Dashboard S1+S2” (mapa `..\PPV_ulaz`, njegov artefakt i zakazani zadatak) koriste i kolege (Ozren, Josipa).
@@ -18,7 +19,7 @@ Jezik rada: hrvatski.
 
 ## Pojmovi
 - **S1 / S2** – dva SkyTrack/ChaSK servera (chask.dtgps.hr = S1, chask2.dtgps.hr = S2). Svaki izvještaj postoji po serveru, sufiks `S1` / `S2` u nazivu datoteke.
-- **Tvrtka** = OIB + server. Ista tvrtka može biti na oba servera.
+- **Tvrtka** = OIB + server. Ista tvrtka može biti na oba servera; to su dvije stavke i ne spajaju se (vidi Pravila).
 - **Paketi vozila** (iz stupca Opis): DTD, DTD LIVE, Basic, Basic + Tacho, Professional, Professional + Tacho, Trailer.
 - **Obavezni izvještaji po paketu** (definirano u `skripte/dt_priprema.py`, rječnik `OBAVEZNI`):
 
