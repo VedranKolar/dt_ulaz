@@ -7,7 +7,10 @@ prikaz naziva bez navodnika; datum izvještaja = kad je stigao na mail (vrijeme 
 po vozilu registracija, VIN i marka/model iz tahografa, marka po VIN-u i oznaka kad se registracija razlikuje od naziva vozila;
 grupe vozača spajaju se i bez oznake LIVE/GPS; vozilo ugrađeno nakon zadnjeg preuzimanja nema podatke iz tahografa jer su od prethodnog vozila;
 oznaka greške očitanja od 90 i više dana; datum ugradnje u Opisu prepoznaje se i kad je mjesec napisan riječima, a datum iza "isp."/"ispr." je ispravak stare ugradnje i ne računa se). Ulazne datoteke se samo čitaju.
-Redoslijed spajanja naziva: točan naziv -> bez interpunkcije i kvačica -> bez pravnog oblika -> e-mail jedne tvrtke -> ručni ispravak.
+Redoslijed spajanja naziva: točan naziv -> bez interpunkcije i kvačica -> bez pravnog oblika -> e-mail jedne tvrtke -> ručni ispravak
+-> podgrupa tvrtke (dio prije "_", bez "- B") -> naziv bez vlasnika ("vl. ..." samo s jedne strane). Bez automatskog spajanja po sličnosti naziva.
+Nespojeni nazivi koji nisu za ručno spajanje idu u izdvojene popise: ostaci na drugom serveru, kartice bez vozila, partneri iz šifrarnika bez vozila
+(Bez vozila u SkyTracku), Artronic bez vozila; testne / neaktivne / AA_ grupe idu automatski u Isključeno (2026-12-11).
 
 Upotreba:  python dt_priprema.py <mapa DT_ulaz> -o dt_podaci.json
 
@@ -55,6 +58,18 @@ def bez_oznake(s):   # naziv bez oznake LIVE / GPS na kraju ("X d.o.o. - LIVE", 
     while RE_OZNAKA.search(x): x = RE_OZNAKA.sub("", x).strip()
     return x
 norm4 = lambda s: norm3(bez_oznake(s))      # koristi se samo za grupe vozača
+RE_VL = re.compile(r",?\s*\bVL(?:ASNIK|ASNICA)?\b\.?.*$")       # ", vl. Ime Prezime" do kraja naziva
+RE_VL_RIJEC = re.compile(r"\bVL\b\.?")
+bez_vl = lambda s: RE_VL.sub("", bez_kvacica(s)).strip()          # naziv bez vlasnika ("X, vl. Ime Prezime" -> "X")
+norm6 = lambda s: norm3(RE_VL_RIJEC.sub(" ", bez_kvacica(s)))    # naziv bez same riječi "VL." ("ISKOPI MS, MIROSLAV Š." = "ISKOPI MS, vl. Miroslav Š.")
+RE_PODGRUPA = re.compile(r"\s*[-_]\s*(?:[A-Z0-9]|STRANI RADNICI)\s*$", re.I)   # "X - B", "X_STRANI RADNICI"
+RE_TESTNA = re.compile(r"(?:[-_\s]\s*(?:TEST|NEAKTIVNI)\s*$)|^STONERIDGE", re.I)
+def podgrupe(ime):
+    """P2: nazivi pod kojima podgrupa može pripadati tvrtki: bez prefiksa "Pregled postavki vozila_", dio prije "_" (RICARDO d.o.o._Tomic Filip),
+    bez završne oznake "- B" / "_STRANI RADNICI"."""
+    x = re.sub(r"^\s*PREGLED POSTAVKI VOZILA\s*_\s*", "", str(ime or ""), flags=re.I)
+    out = [x, x.split("_")[0], RE_PODGRUPA.sub("", x)]
+    return [y.strip() for y in dict.fromkeys(out) if y.strip() and norm(y) != norm(ime)]
 alnum = lambda s: re.sub(r"[^0-9A-Z]", "", bez_kvacica(s))     # samo slova i znamenke, bez kvačica (usporedba registracija)
 def stiglo(put):   # datum izvještaja = kad je stigao na mail (vrijeme datoteke; dt_mail_izvjestaji.ps1 ga postavlja na vrijeme primitka)
     return dt.datetime.fromtimestamp(os.path.getmtime(put)).strftime("%d.%m.%Y %H:%M")
@@ -298,6 +313,13 @@ def glavno(mapa, danas):
         x = str(x or "").strip()
         return KOM.get(x.zfill(4), x) if x else ""
     sif_naziv = lambda o: (sifr[o]["Naziv"] + (" " + sifr[o]["Naziv2"] if sifr[o].get("Naziv2") else "")) if o in sifr else ""
+    sif_po_nazivu, sif_svi = collections.defaultdict(set), {}   # P1: naziv partnera (i bez vlasnika) -> OIB-i iz šifrarnika, i NEAKTIVNI (bivši partneri)
+    for r in sif:
+        o = oib_cisti(str(r.get("Oib", "") or "").strip().lstrip("*"))
+        if not oib_ok(o): continue
+        nm = r["Naziv"] + (" " + r["Naziv2"] if r.get("Naziv2") else "")
+        sif_svi.setdefault(o, nm + (" [NEAKTIVAN]" if r.get("Status", "").upper() == "NEAKTIVAN" else ""))
+        for x in {norm3(nm), norm3(bez_vl(nm))} - {""}: sif_po_nazivu[x].add(o)
     # ---------- pregled postavki
     voz, vidx, grp_oib = [], {}, collections.defaultdict(collections.Counter)
     for s, f in sorted(par(mapa, "Pregled_postavki_vozila*.xlsx").items()):
@@ -402,6 +424,7 @@ def glavno(mapa, danas):
         t["mail"].update(v["mail"]); t["sotah"] = t["sotah"] or v["sotah"]
     naziv_k, naziv_n, naziv2, naziv3, mail_k = {}, {}, collections.defaultdict(set), collections.defaultdict(set), collections.defaultdict(set)
     naziv4 = collections.defaultdict(set)
+    naziv5, naziv6 = collections.defaultdict(set), collections.defaultdict(set)   # P3: naziv bez vlasnika -> {(tvrtka, ima vlasnika)}; naziv bez riječi VL. -> {tvrtka}
     for t in T_.values():
         s = t["s"]
         imena = {x for v in t["v"] for x in (v["g"], v["t"]) if x}
@@ -411,6 +434,9 @@ def glavno(mapa, danas):
             # isti naziv kod dvije tvrtke na istom serveru (npr. grupa jedne nosi ime druge): pripada onoj s više vozila pod tim nazivom
             if broj[norm(ime)] > naziv_n.get((s, norm(ime)), -1): naziv_k[(s, norm(ime))] = t["k"]; naziv_n[(s, norm(ime))] = broj[norm(ime)]
             naziv2[(s, norm2(ime))].add(t["k"]); naziv3[(s, norm3(ime))].add(t["k"]); naziv4[(s, norm4(ime))].add(t["k"])
+            j = norm3(bez_vl(ime))
+            if j: naziv5[(s, j)].add((t["k"], j != norm3(ime)))
+            if norm6(ime): naziv6[(s, norm6(ime))].add(t["k"])
         for v in t["v"]:
             if v["kat"] != "Skladište":
                 for ml in v["mail"]: mail_k[(s, ml)].add(t["k"])
@@ -421,6 +447,22 @@ def glavno(mapa, danas):
         if c and len(c) == 1: return next(iter(c)), "naziv bez interpunkcije"
         c = naziv3.get((s, norm3(ime))) if norm3(ime) else None
         return (next(iter(c)), "naziv bez pravnog oblika") if c and len(c) == 1 else (None, "")
+    def po_nazivu_sire(s, ime):
+        """Kad po_nazivu ne nađe: P2 podgrupa iste tvrtke, P3 vlasnik ("vl. ...") napisan samo s jedne strane.
+        Uvijek samo jedna tvrtka na istom serveru; ako obje strane imaju vlasnika (a nazivi se razlikuju), ne spaja se."""
+        for x in podgrupe(ime):
+            k, _ = po_nazivu(s, x)
+            if k: return k, "podgrupa tvrtke"
+        j = norm3(bez_vl(ime)); ima = j != norm3(ime)
+        if j:
+            c = {k for k, iv in naziv5.get((s, j), ()) if not (ima and iv)}
+            if len(c) == 1: return next(iter(c)), "naziv bez vlasnika"
+        c = naziv6.get((s, norm6(ime))) if norm6(ime) else None
+        if c and len(c) == 1: return next(iter(c)), "naziv bez oznake VL."
+        return None, ""
+    # P4: nazivi tvrtki koje su samo u AA_ testiranju / arhivi (grupa klijenta s AA_ oznakom u Tvrtki ili AA_ grupa bez prefiksa)
+    aa_naz = {(v["s"], norm3(x)) for v in voz if v["kat"] == "Interno"
+              for x in {v["g"], re.sub(r"^AAA?_(?:ARHIVA|TESTIRANJE|TEST)?\s*[-_]?\s*", "", v["g"], flags=re.I)} if norm3(x)}
     nesp, isklj, rucno = collections.OrderedDict(), collections.OrderedDict(), collections.OrderedDict()
     def zapamti(kl, vrsta, kljuc, ime, r, k):   # ručni ispravak koji je uspio: čuva se u listu 'Ručni ispravci'
         e = rucno.setdefault(kl, {"izvor": IZVOR[vrsta], "kljuc": kljuc, "ime": ime, "upis": r.get("upis", ""), "nap": r.get("nap", ""), "na": k, "n": 0}); e["n"] += 1
@@ -446,11 +488,25 @@ def glavno(mapa, danas):
             k, _ = po_nazivu(s, r["upis"])
             if k: zapamti(kl, vrsta, s, ime, r, k); return k, "ručno (naziv)"
             stanje = "naziv upisan, tvrtke nema u Pregledu postavki" + (" na " + s if po_nazivu("S2" if s == "S1" else "S1", r["upis"])[0] else "")
-        elif po_nazivu("S2" if s == "S1" else "S1", ime)[0]: stanje = "isti naziv postoji na drugom serveru"
+        else:
+            k, kako = po_nazivu_sire(s, ime)     # P2 / P3 (samo kad nema ručnog unosa)
+            if k: return k, kako
+            d = "S2" if s == "S1" else "S1"
+            if po_nazivu(d, ime)[0] or po_nazivu_sire(d, ime)[0]: stanje = "isti naziv postoji na drugom serveru"   # P5
         if vrsta == "V" and norm4(ime):   # grupa vozača: zadnji pokušaj bez oznake LIVE / GPS (npr. "X d.o.o. - LIVE" -> "X d.o.o.")
             c = naziv4.get((s, norm4(ime)))
             if c and len(c) == 1: return next(iter(c)), "naziv bez oznake LIVE/GPS"
+        sif_o = ""
+        if not r and not stanje:
+            # P4: testna / neaktivna grupa ili tvrtka koja je samo u AA_ testiranju / arhivi -> Isključeno, bez ručnog unosa
+            if RE_TESTNA.search(ime) or (s, norm3(ime)) in aa_naz:
+                e = isklj.setdefault(kl, {"izvor": IZVOR[vrsta], "kljuc": s, "ime": ime, "n": 0, "razlog": "automatski: testna, neaktivna ili AA_ grupa"}); e["n"] += 1
+                return None, "isključeno"
+            # P1: partner iz šifrarnika čiji OIB nema nijedno vozilo ni na S1 ni na S2 -> izdvojeni popis "Bez vozila u SkyTracku"
+            oo = set().union(*(sif_po_nazivu.get(x, set()) for x in {norm3(ime), norm3(bez_vl(ime)), norm4(ime), norm3(bez_vl(bez_oznake(ime)))} - {""}))
+            if oo and not oo & set(po_oibu): sif_o = ", ".join(sorted(oo))
         e = nesp.setdefault(kl, {"izvor": IZVOR[vrsta], "kljuc": s, "ime": ime, "mail": mail, "n": 0, "upis": r.get("upis", ""), "nap": r.get("nap", ""), "stanje": stanje}); e["n"] += 1
+        if sif_o: e["sif_oib"] = sif_o; e["sif_naz"] = " | ".join(cisti_naziv(sif_naziv(o) or sif_svi.get(o, "")) for o in sif_o.split(", "))
         return None, ""
     # ---------- automatika
     n, nacin = 0, collections.Counter()
@@ -528,7 +584,7 @@ def glavno(mapa, danas):
             stanje = "naziv upisan, tvrtke nema u Pregledu postavki"
         e = nesp.setdefault(kl, {"izvor": IZVOR[vrsta], "kljuc": o, "ime": ime, "mail": "", "n": 0, "upis": r.get("upis", ""), "nap": r.get("nap", ""), "stanje": stanje}); e["n"] += 1
         return []
-    f = os.path.join(mapa, "TABLICA CARD HOTEL_automatsko.xlsx"); n = 0
+    f = os.path.join(mapa, "TABLICA CARD HOTEL_automatsko.xlsx"); n = 0; ch_po_oib = collections.defaultdict(list)
     if os.path.exists(f):
         _, rows = tablica(f, "BROJ KARTICE", sirovo=True)
         for r in rows:
@@ -537,6 +593,7 @@ def glavno(mapa, danas):
             dat = d10(r.get("DATUM")); dana = ""
             if dat: dana = (dt.date.fromisoformat(dat) - danas).days
             kart = [str(r.get("LOKACIJA") or ""), str(r.get("SLOT") or "").split(".")[0], dat, dana, str(r.get("STATUS") or ""), str(r.get("BROJ KARTICE") or "")]
+            ch_po_oib[o].append(kart)
             kk = po_oib_izvoru("C", o, ime)
             for k in kk: T_[k]["kart"].append(kart); T_[k]["n_ch"].add(ime)
             if not kk and ("C", o, norm(ime)) in nesp: nesp[("C", o, norm(ime))].setdefault("kart", []).append(kart + [str(r.get("NAPOMENA") or "").strip()])
@@ -563,6 +620,8 @@ def glavno(mapa, danas):
         elif kl[0] == "C" and e.get("kart"):
             ladica = all("LADICA" in (k[0] + " " + k[4]).upper() for k in e["kart"])
             e["popis"] = "Kartice u ladici" if ladica else "Kartice u hotelu bez vozila"
+        elif e.get("sif_oib"): e["popis"] = "Bez vozila u SkyTracku"; e["kart"] = [k for o in e["sif_oib"].split(", ") for k in ch_po_oib.get(o, [])]   # P1
+        elif kl[0] == "R": e["popis"] = "Artronic bez vozila"   # P6: OIB iz Artronica nema vozila u Pregledu postavki
         else: continue
         izdvojeno.append(e); del nesp[kl]
     izvori["Pregled automatike"]["nespojeno"] = sum(e["n"] for e in nesp.values() if e["izvor"] == IZVOR["A"])

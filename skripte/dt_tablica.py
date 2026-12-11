@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """DT tablica - iz dt_podaci.json (izlaz dt_priprema.py) radi DT_spojeno.xlsx: listovi Sažetak, Tvrtke, Nedostaje izvještaj, Vozila, Nespojeno,
-Kartice u hotelu bez vozila, Kartice u ladici, Ostaci na drugom serveru, Uređaji na oba servera.
+Kartice u hotelu bez vozila, Kartice u ladici, Ostaci na drugom serveru, Bez vozila u SkyTracku, Artronic bez vozila, Uređaji na oba servera.
 Verzija 2026-11-14. Upotreba:  python dt_tablica.py dt_podaci.json DT_spojeno.xlsx"""
 import sys,json,datetime as dt,collections
 from openpyxl import Workbook
@@ -33,6 +33,8 @@ kpi=[('Tvrtki (OIB + server)',len(T)),('Od toga stavki tvrtki koje su na oba ser
      ('Tvrtki s karticom u hotelu, bez vozila u SkyTracku',sum(e['popis']=='Kartice u hotelu bez vozila' for e in D.get('izdvojeno',[]))),
      ('Tvrtki s karticom u ladici, bez vozila u SkyTracku',sum(e['popis']=='Kartice u ladici' for e in D.get('izdvojeno',[]))),
      ('Naziva koji postoje samo na drugom serveru (ostaci)',sum(e['popis']=='Ostaci na drugom serveru' for e in D.get('izdvojeno',[]))),
+     ('Grupa vozača / izvještaja partnera bez vozila u SkyTracku',sum(e['popis']=='Bez vozila u SkyTracku' for e in D.get('izdvojeno',[]))),
+     ('Artronic tvrtki bez vozila u SkyTracku',sum(e['popis']=='Artronic bez vozila' for e in D.get('izdvojeno',[]))),
      ('Uređaja aktivnih na oba servera',len(D.get('dupli',[])))]
 ws['A1']='DT spojeni podaci S1+S2 — stanje '+dt.date.fromisoformat(D['danas']).strftime('%d.%m.%Y.'); ws['A1'].font=Font(bold=True,size=14)
 tab(ws,['Pokazatelj','Ukupno','S1','S2'],[],[46,14,14,14],r0=3)
@@ -98,6 +100,14 @@ ws=wb.create_sheet('Ostaci na drugom serveru')
 tab(ws,['Izvor','Server na kojem je ostatak','Naziv u izvoru','E-mail u izvještaju','Redova','Stanje'],
     [[e['izvor'],e['kljuc'],e['ime'],e['mail'] or None,e['n'],'tvrtka istog naziva je na '+('S2' if e['kljuc']=='S1' else 'S1')+'; S1 i S2 se ne spajaju']
      for e in sorted((e for e in IZD if e['popis']=='Ostaci na drugom serveru'),key=lambda e:(e['izvor'],-e['n']))],[28,14,46,34,8,52])
+ws=wb.create_sheet('Bez vozila u SkyTracku')   # partner iz šifrarnika (po nazivu) čiji OIB nema nijedno vozilo ni na S1 ni na S2: za čišćenje grupa u SkyTracku
+def ch_opis(kart): return ', '.join(sorted({(k[0] + ' ' + k[4]).strip() for k in kart})) or None
+tab(ws,['Izvor','Server','Naziv u izvoru','Redova','OIB (šifrarnik)','Naziv u šifrarniku','Card Hotel (lokacija, status)'],
+    [[e['izvor'],e['kljuc'],e['ime'],e['n'],e.get('sif_oib') or None,e.get('sif_naz') or None,ch_opis(e.get('kart',[]))]
+     for e in sorted((e for e in IZD if e['popis']=='Bez vozila u SkyTracku'),key=lambda e:(e['izvor'],-e['n']))],[28,8,46,8,24,46,40])
+ws=wb.create_sheet('Artronic bez vozila')
+tab(ws,['OIB (Artronic)','Tvrtka (Artronic)','Stanje'],
+    [[e['kljuc'],e['ime'],'OIB nema vozila u Pregledu postavki (prekid suradnje ili bivši klijent)'] for e in IZD if e['popis']=='Artronic bez vozila'],[16,46,60])
 ws=wb.create_sheet('Uređaji na oba servera')
 VRSTA_GR={'Skladište':'na stanju','Klijent':'kod klijenta','IOS':'kod klijenta (IOS)','Odlazi':'za skidanje / prekid'}
 tab(ws,['Uređaj (IMEI / vanjska šifra)','Server','Gdje je','Grupa vozila','Vozilo','Tvrtka','Opis vozila'],
