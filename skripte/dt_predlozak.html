@@ -26,6 +26,14 @@ body.nos .side{display:none}
 .side h4{font:600 12px/1.3 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
 .side input,.side select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
 .side input[type=date]{color-scheme:dark}
+/* na mobitelu (iOS) tekst u padajućim izbornicima zna ostati nevidljiv: boja i veličina zadane izričito */
+.side select{color:var(--ink);-webkit-text-fill-color:var(--ink);background-color:var(--bg);font-size:14px;min-height:34px;text-overflow:ellipsis}
+.side select option{color:var(--ink);background:var(--panel)}
+.simb{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline;text-underline-offset:2px;font:inherit} .simb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+dialog.simd{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:16px 18px;max-width:min(460px,92vw)}
+dialog.simd::backdrop{background:rgba(0,0,0,.55)}
+dialog.simd h3{margin:0 0 10px;font:600 15px/1.3 var(--body)}
+.simg{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center} .simg a.tb{text-decoration:none}
 .side input#f-q{font-size:16px;padding:10px 12px;border:1.5px solid var(--accent);border-radius:8px;background:var(--panel2)}
 .side input#f-q::placeholder{color:var(--mute)}
 .side-x{display:none;align-self:flex-end}
@@ -122,6 +130,7 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:
   header.top{position:static}
   .dhs{top:0}
   .side{position:fixed;left:0;top:0;bottom:0;z-index:10;width:min(300px,88vw);height:auto}
+  .side select,.side input{font-size:16px}
   .side-x{display:inline-block}
 }
 </style>
@@ -131,6 +140,7 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:
 <aside class="side" id="side" aria-label="Filteri">
   <button id="side-x" type="button" class="tb side-x">Zatvori</button>
   <input id="f-q" type="search" placeholder="Traži tvrtku, OIB, vozilo…" title="Naziv, OIB, grupa, vozilo, IMEI, SIM ili komercijalist" aria-label="Traži naziv, OIB, grupu, vozilo, IMEI, SIM ili komercijalista" autocomplete="off">
+  <button id="f-reset" type="button" class="tb">Poništi filtere</button>
   <div id="pg-box" hidden><h4>Spremljeni pogledi</h4><div class="pg" id="pg"></div></div>
   <h4>Pozornost</h4><div class="pz" id="f-poz"></div>
   <h4>Server</h4><div class="seg" id="f-srv"></div>
@@ -145,7 +155,6 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:
   <h4>Spremi pogled</h4>
   <div class="pgn" id="pg-form"><input id="pg-n" type="text" placeholder="S1 greške 90+" aria-label="Naziv pogleda" maxlength="30"><button id="pg-s" type="button" class="tb">Spremi</button></div>
   <span id="pg-msg" class="mute" role="status" style="font-size:12px"></span>
-  <button id="f-reset" type="button" class="tb" style="margin-top:12px">Poništi filtere</button>
 </aside>
 <div class="wrap">
 <header class="top">
@@ -444,6 +453,10 @@ function detalj(t){
     kp(v),
     kv("Zadnje procesirano",dat(v[V.zad])),
     kv("Opis",v[V.op]))));
+  // SIM-POVEZNICA: klik na broj SIM otvara prozor s brojem i gotovom SMS naredbom za uređaj
+  const simCel=v=>{const s=String(v[V.sim]||"").trim();if(!s)return crta();
+    if(!/^\+?[\d ]{6,}$/.test(s))return s;
+    return el("button",{type:"button",class:"simb",title:"Pošalji SMS naredbu na ovaj broj",onclick:e=>{e.stopPropagation();simProzor(v);}},s);};
   const red=v=>{const gumb=el("button",{type:"button",class:"exp","aria-label":"Detalji vozila "+v[V.v],"aria-expanded":"false"},"▸");
     const tr=el("tr",{class:"row",onclick:()=>{const n=tr.nextSibling, otv=!(n&&n.className==="vd");
         if(otv)tr.after(vise(v));else n.remove();gumb.textContent=otv?"▾":"▸";gumb.setAttribute("aria-expanded",otv);}},
@@ -451,7 +464,7 @@ function detalj(t){
       el("td",{style:"white-space:nowrap"},v[V.v],el("div",{class:"mute",style:"font-size:12px"},v[V.s]+(t.grupe.length>1?" · "+v[V.g]:""))),
       el("td",null,v[V.rg]?(v[V.rr]?[pill(v[V.rg],"warn"),el("div",{class:"mute",style:"font-size:12px"},"različito od naziva")]:v[V.rg]):crta()),
       el("td",null,v[V.du]?(imaPer()&&uPer(v[V.du])?pill(dat(v[V.du]),"ok"):dat(v[V.du])):crta()),el("td",null,v[V.p]),
-      el("td",{style:mono},v[V.imei]||crta()),el("td",{style:mono},v[V.sim]||crta()),
+      el("td",{style:mono},v[V.imei]||crta()),el("td",{style:mono},simCel(v)),
       el("td",null,v[V.kod]==null?crta():[pill(v[V.kod]===""?"bez koda":"kod "+v[V.kod],"bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.pn]?"naredba "+dat(v[V.pn]):"naredba nije primljena"),
         v[V.g90]?el("div",{style:"margin-top:3px"},pill("90+ dana","bad"),el("div",{class:"mute",style:"font-size:12px"},v[V.gd]===""?"bez preuzimanja i bez datuma ugradnje":nf(v[V.gd])+" dana bez preuzimanja")):null]),
       el("td",null,v[V.bez]?pill("nema očitanja","warn"):(v[V.zp]?[dat(v[V.zp]),v[V.pu]?el("div",{class:"mute",style:"font-size:12px"},"prije ugradnje – podaci s tahografa još nisu skinuti"):null]:crta())),
@@ -472,6 +485,28 @@ function detalj(t){
   const mj=(e,c,r)=>{e.classList.add(c);e.style.gridRow=r;return e;};
   return [mj(glava,"d2",1),mj(osn,"d2",2),mj(tiles,"d2",3),mj(el("div",{class:"grid2"},kart,izv,pak),"d2",4),mj(vozila,"puna",6),mj(vozaci,"puna",7)];
 }
+// SMS naredba: Colibri (STM-7C, STM-8C) "#PNG " + zadnjih 6 znamenki IMEI, ostali "#" + zadnjih 8 znamenki IMEI + "#GPRS"
+function simBroj(s){s=String(s).replace(/\s+/g,"");return s.startsWith("+")?s:/^385/.test(s)?"+"+s:s;}
+function simPoruka(v){const im=String(v[V.imei]||"").replace(/\D/g,"");if(!im)return "";
+  return /^STM-\dC$/.test(v[V.u]||"")?"#PNG "+im.slice(-6):"#"+im.slice(-8)+"#GPRS";}
+function kopiraj(txt,poruka){const ok=()=>{poruka.textContent="Kopirano: "+txt;};
+  const rez=()=>{const a=el("textarea",{style:"position:fixed;left:-9999px"});a.value=txt;document.body.append(a);a.select();
+    try{document.execCommand("copy");ok();}catch(e){poruka.textContent="Kopiranje nije uspjelo, označi tekst ručno.";}a.remove();};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,rez);else rez();}
+function simProzor(v){const kv=(l,x)=>el("div",null,el("span",null,l),x||"–"), br=simBroj(v[V.sim]), msg=simPoruka(v), st=el("div",{class:"mute",role:"status",style:"font-size:12px;min-height:16px"});
+  const d=el("dialog",{class:"simd","aria-label":"SMS naredba za uređaj"},
+    el("h3",null,"SMS za "+v[V.v]),
+    el("div",{class:"kv"},kv("Broj SIM",el("span",{style:"font-family:ui-monospace,Consolas,monospace"},br)),kv("Uređaj",v[V.u]),
+      kv("Poruka",msg?el("span",{style:"font-family:ui-monospace,Consolas,monospace"},msg):el("span",{class:"warn-t"},"nema IMEI-ja"))),
+    el("div",{class:"simg"},
+      el("button",{type:"button",class:"tb",onclick:()=>kopiraj(br,st)},"Kopiraj broj"),
+      msg?el("button",{type:"button",class:"tb",onclick:()=>kopiraj(msg,st)},"Kopiraj poruku"):null,
+      el("a",{class:"tb dlbtn",href:"sms:"+br+(msg?"?&body="+encodeURIComponent(msg):""),target:"_blank",rel:"noopener"},"Otvori Poruke"),
+      el("button",{type:"button",class:"tb",style:"margin-left:auto",onclick:()=>d.close()},"Zatvori")),
+    st,
+    el("p",{class:"mute",style:"font-size:12px;margin:8px 0 0"},"Poruka se ne šalje sama: Poruke se otvore s upisanim brojem i tekstom, a slanje potvrđuješ ti. Ako se Poruke ne otvore, kopiraj broj i poruku."));
+  d.addEventListener("close",()=>d.remove());document.body.append(d);
+  if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");}
 function otvori(k){odabrana=k;samoProblem=false;sviVozaci=false;samoRR=F.poz==="rr";samoG90=F.poz==="g90";samoBL=F.poz==="bl";if(location.hash!=="#tvrtke")location.hash="tvrtke";else crtaj();window.scrollTo(0,0);}
 function crtaj(){
   chips();bok();const str=location.hash==="#tvrtke"?"tvrtke":"pregled", L=filtrirano(), m=$("main");
