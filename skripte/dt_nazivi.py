@@ -135,7 +135,7 @@ def glavno(mapa, izlaz, danas):
          ("Što upisati", "'Ispravna tvrtka ili OIB (upiši)': OIB (najsigurnije) ili točan naziv grupe/tvrtke iz Pregleda postavki. OIB smije biti i u napomeni."),
          ("Isključivanje", "Napomena koja sadrži 'nema uređaja', 'makni' ili 'interna tvrtka' prebacuje red u list Isključeno pri sljedećoj izradi."),
          ("Stupac Stanje", "Zašto red još nije spojen, npr. 'naziv upisan, tvrtke nema u Pregledu postavki'."),
-         ("Čega ovdje nema", "Nazivi koji postoje samo na drugom serveru (S1 i S2 se ne spajaju) i kartice tvrtki bez vozila u SkyTracku nisu za ručno spajanje; nalaze se u DT_spojeno_DATUM.xlsx u listovima 'Ostaci na drugom serveru', 'Kartice u hotelu bez vozila' i 'Kartice u ladici'."),
+         ("Čega ovdje nema", "Nazivi koji postoje samo na drugom serveru (S1 i S2 se ne spajaju), kartice tvrtki bez vozila u SkyTracku, grupe vozača partnera iz šifrarnika koji nemaju nijedno vozilo te Artronic tvrtke bez vozila nisu za ručno spajanje; nalaze se u DT_spojeno_DATUM.xlsx u listovima 'Ostaci na drugom serveru', 'Kartice u hotelu bez vozila', 'Kartice u ladici', 'Bez vozila u SkyTracku' i 'Artronic bez vozila'. Testne i neaktivne grupe (- TEST, - NEAKTIVNI, tvrtka samo u AA_ testiranju) idu same u list Isključeno."),
          ("", ""),
          ("LIST RUČNI ISPRAVCI", "Tvoji unosi iz Nespojenog koji su uspjeli, s tvrtkom na koju je red spojen. Skripta ih čita pri svakom pokretanju. Za poništavanje obriši red; za promjenu ispravi OIB ili naziv."),
          ("", ""),
