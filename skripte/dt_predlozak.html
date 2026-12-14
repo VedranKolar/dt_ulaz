@@ -183,7 +183,7 @@ function el(tag,attrs,...kids){const e=document.createElement(tag);
   for(const c of kids.flat(Infinity)){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
 const pill=(t,c)=>el("span",{class:"pill"+(c?" "+c:"")},t);
 // indeksi stupaca vozila
-const V={s:0,g:1,v:2,p:3,u:4,st:5,op:6,kod:7,pn:8,h:9,zp:10,ib:11,bez:12,z:13,ok:14,zad:15,du:16,kp:17,np:18,rg:19,vin:20,mm:21,mv:22,rr:23,pu:24,gd:25,g90:26,oz:27,live:28,bl:29,imei:30,sim:31};
+const V={s:0,g:1,v:2,p:3,u:4,st:5,op:6,kod:7,pn:8,h:9,zp:10,ib:11,bez:12,z:13,ok:14,zad:15,du:16,kp:17,np:18,rg:19,vin:20,mm:21,mv:22,rr:23,pu:24,gd:25,g90:26,oz:27,live:28,bl:29,imei:30,sim:31,mt:32};
 T.forEach(t=>{t.hk=[...new Set(t.kart.map(k=>k[0]).filter(Boolean))];
   t.q=(t.naz+" "+t.naz2+" "+t.oib+" "+((t.sif&&t.sif.kom)||"")+" "+t.grupe.join(" ")+" "+t.v.map(v=>v[V.v]+" "+(v[V.imei]||"")+" "+(v[V.sim]||"")).join(" ")).toUpperCase();});
 // ---------- filteri
@@ -442,12 +442,15 @@ function detalj(t){
     const vinBus=/EvoBus|Setra|Neoplan|autobus|Iveco Bus/.test(mv), ok=vinBus&&/^\s*autobus/i.test(mm), bus=vinBus&&!ok;
     const t2=ok?(l.includes(j.toLowerCase().split(/[\s-]/)[0])?mm:mm+" · "+j):tekst;
     return t2||bus?[t2,bus?[t2?" ":null,pill("autobus po VIN-u, u SkyTracku bez oznake AUTOBUS","warn")]:null]:null;};
-  // kartica poduzeća iz tahografa: ako je ista kao u Card Hotelu ne prikazuje se; ako nije, crveno "KP - broj"
-  const kp=v=>{if(!v[V.kp]||(kh.size&&kh.has(v[V.kp].slice(0,13))))return null;
-    return el("div",null,el("span",null,"Kartica poduzeća (tahograf)"),el("span",{class:kh.size?"bad-t":null,style:"display:inline;font-size:13px;color:"+(kh.size?"var(--bad)":"inherit")},"KP - "+v[V.kp]));};
+  // kartica poduzeća iz tahografa: uvijek se prikazuje (broj i naziv poduzeća); ako tvrtka ima kartice u Card Hotelu, a ova nije među njima, označena je crveno
+  const kp=v=>{if(!v[V.kp])return kv("Kartica poduzeća (tahograf)",null);
+    const kriva=kh.size>0&&!kh.has(v[V.kp].slice(0,13));
+    return kv("Kartica poduzeća (tahograf)",[el("span",{style:mono+(kriva?";color:var(--bad)":"")},v[V.kp]),kriva?[" ",pill("nije kartica tvrtke iz Card Hotela","bad")]:null,
+      v[V.np]?el("div",{class:"mute",style:"font-size:12px"},v[V.np]):null,kh.size?null:el("div",{class:"mute",style:"font-size:12px"},"nema kartice u Card Hotelu za usporedbu")]);};
   const vise=v=>el("tr",{class:"vd"},el("td",null),el("td",{colspan:"9"},el("div",{class:"kv",style:"max-width:1100px"},
     kv("VIN",v[V.vin]?el("span",{style:mono},v[V.vin]):null),
     kv("Marka i model",marka(v)),
+    kv("Model tahografa",v[V.mt]),
     kv("Status",[v[V.st]==="Aktivno"?"Aktivno":pill(v[V.st],"warn"),v[V.oz]?[" ",pill(v[V.oz],"bad")]:null]),
     kv("Istek baždarenja",v[V.ib]?(v[V.ib]<dn?pill(dat(v[V.ib]),"bad"):dat(v[V.ib])):null),
     kp(v),
