@@ -33,6 +33,7 @@ Jezik rada: hrvatski.
   | Professional + Tacho | ✓ | ✓ | ✓ | ✓ | ✓ |
   | Trailer | | | ✓ | ✓ | |
 
+- **Grupe vozača po tvrtki** (Vedran, 14. 12. 2026.): `dt_priprema.py` uz tvrtku sprema `gvz` (naziv grupe vozača, broj vozača, način spajanja, uparena grupa vozila). Dashboard ih prikazuje u kartici „Grupe vozila i grupe vozača”, a filter Pozornost „Bez grupe vozača” (`bezgv`) daje tvrtke bez ijedne spojene grupe vozača (bez čistih IOS grupa, stanja i tvrtki za skidanje). U `DT_spojeno.xlsx` je to zadnji stupac lista Tvrtke.
 - **Datum izvještaja** = kad je stigao na mail (vrijeme datoteke), bez obzira na datum u naslovu Excela.
 - **Naziv vozila** upisujemo mi u SkyTrack; **Registracija** i VIN u „Izvještaju vozila prema tahografu” su ono što je upisano u tahograf pri baždarenju. Uspoređuju se bez razmaka, kvačica i napomena.
 - **Datum ugradnje** = prvi datum u Opisu vozila. Datum iza „isp.” / „ispr.” je ispravak stare ugradnje, ne ugradnja; ako prije njega nema datuma, vozilo je stara ugradnja bez datuma.
