@@ -418,7 +418,7 @@ def glavno(mapa, danas):
         if v["kat"] not in ("Klijent", "IOS", "Skladište", "Odlazi"): continue      # ostale AA_ grupe se ne prikazuju
         if v["k"] not in T_:
             T_[v["k"]] = {"k": v["k"], "oib": v["o"], "s": v["s"], "naz": collections.Counter(), "grupe": set(), "v": [], "izv": set(), "izvm": set(), "rucni": 0, "voz": [], "kart": [], "scp": [],
-                          "mail": set(), "sotah": False, "n_gvz": set(), "n_izv": {}, "n_ch": set(), "n_art": set()}
+                          "mail": set(), "sotah": False, "n_gvz": set(), "gvz": {}, "n_izv": {}, "n_ch": set(), "n_art": set()}
             if v["o"]: po_oibu[v["o"]].append(v["k"])
         t = T_[v["k"]]
         t["naz"][v["t"] or v["g"]] += 1; t["grupe"].add(v["g"]); t["v"].append(v)
@@ -538,7 +538,8 @@ def glavno(mapa, danas):
             k, kako = nadji("V", s, g)
             if not k: continue
             if kako == "naziv bez oznake LIVE/GPS": n_ozn += 1
-            T_[k]["voz"].append([str(r["Ime i prezime"] or "").strip(), d10(r.get("Istek kartice"))]); T_[k]["n_gvz"].add(g)
+            T_[k]["voz"].append([str(r["Ime i prezime"] or "").strip(), d10(r.get("Istek kartice")), g]); T_[k]["n_gvz"].add(g)
+            e = T_[k]["gvz"].setdefault(g, [0, kako]); e[0] += 1
     izvori["Svojstva vozača"] = {"redova": n, "arhiva": arh, "bez_oznake": n_ozn}
     # ---------- SCP: kartični hoteli izravno s ChaSK portala; ako portal nije dostupan, iz izvještaja "Trenutni status SCP konekcija".
     # Portal nema OIB, pa se OIB uzima iz izvještaja po nazivu tvrtke, a tvrtka koje u izvještaju još nema spaja se po nazivu.
@@ -640,6 +641,14 @@ def glavno(mapa, danas):
         pa napomena iza registracije u nazivu ("ZG 1234 AB - stoji_14.10.") ne smeta. Nečitljiva registracija (?????) se ne označava."""
         rg = alnum(v.get("th", {}).get("rg", ""))
         return 1 if rg and rg not in alnum(v["v"]) else 0
+    def par_grupe(t, g):
+        """Grupa vozila iste tvrtke s kojom je grupa vozača uparena po nazivu (točan naziv -> bez interpunkcije -> bez pravnog oblika -> bez oznake LIVE/GPS).
+        Tvrtka s jednom grupom vozila: ta grupa. Prazno = uparena samo na razini tvrtke (e-mail, ručni ispravak, naziv tvrtke)."""
+        if len(t["grupe"]) == 1: return next(iter(t["grupe"]))
+        for f in (norm, norm2, norm3, norm4):
+            c = [x for x in t["grupe"] if f(x) and f(x) == f(g)]
+            if len(c) == 1: return c[0]
+        return ""
     for t in T_.values():
         akt = [v for v in t["v"] if v["st"] == "Aktivno" and v["kat"] != "Odlazi"]
         odl = all(v["kat"] == "Odlazi" for v in t["v"])   # tvrtka ima samo vozila za skidanje / u prekidu
@@ -679,6 +688,7 @@ def glavno(mapa, danas):
             "izv": sorted(t["izv"]), "izvm": izvm, "ned": [] if samo_ios or stanje else [x for x in treba if x not in t["izv"] and x not in izvm], "rucni": t["rucni"],
             "kart": t["kart"], "kmin": min((k[3] for k in ak_k), default=None), "scp": t["scp"],
             "art": t.get("art"), "nvz": len(vz), "vz90": sum(1 for x in vz if x[1] and x[1] <= za90), "vzi": sum(1 for x in vz if x[1] and x[1] < dn), "voz": vz,
+            "gvz": [[g, n_, kako, par_grupe(t, g)] for g, (n_, kako) in sorted(t["gvz"].items())],   # grupe vozača: naziv, broj vozača, način spajanja, uparena grupa vozila
             "v": [[v[c] for c in VC] + [v.get("gr", {}).get("kod", None) if "gr" in v else None, v.get("gr", {}).get("pn", ""), v.get("gr", {}).get("h", ""),
                                          v.get("th", {}).get("zp", ""), v.get("th", {}).get("ib", ""), 1 if v.get("th", {}).get("bez") else 0,
                                          v.get("sp", {}).get("z", ""), v.get("sp", {}).get("ok", ""), v.get("sp", {}).get("zad", ""), v["du"],

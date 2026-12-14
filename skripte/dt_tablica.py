@@ -57,7 +57,7 @@ tab(ws,['Izvor','Redova','Datum S1','Datum S2'],iz,[46,14,24,24],r0=r0)
 # --- Tvrtke
 ZAG=['OIB','Tvrtka','Server','Na oba servera','Grupe vozila','Komercijalist','Grad','Šifra partnera','E-mail tvrtke','SoTah','Paketi (aktivna vozila)','Aktivnih vozila','Ukupno vozila',
  'U greškama preuzimanja','Bez procesiranog podatka','Nedostaje izvještaj','Greške','Tjedni','Rokovi','Napredna','Analiza','Uključeni izvještaji','Ručnih rasporeda (M:)',
- 'Kartica tvrtke (dana do isteka)','Hotel','SCP konekcija','Vozača','Vozačke kartice ≤ 90 dana','Prva ugradnja','Partner','IOS','Za skidanje / prekid (vozila)']
+ 'Kartica tvrtke (dana do isteka)','Hotel','SCP konekcija','Vozača','Vozačke kartice ≤ 90 dana','Prva ugradnja','Partner','IOS','Za skidanje / prekid (vozila)','Grupe vozača']
 IZ=['Greške','Tjedni','Rokovi','Napredna','Analiza']
 def red(t):
     s=t['sif'] or {}
@@ -67,12 +67,13 @@ def red(t):
     return [t['oib'] or None,t['naz'],t['srv'][0],'DA' if t['oba'] else None,', '.join(t['grupe']),s.get('kom') or None,s.get('grad') or None,s.get('sifra'),t['mail'] or None,
         'DA' if t['sotah'] else None,', '.join(f'{p} {n}' for p,n in sorted(t['pak'].items(),key=lambda x:-x[1])) or None,t['nv'],t['nuk'],t['ngr'],t['nbp'],
         ', '.join(t['ned']) or None,*st,', '.join(t['izv']) or None,t['rucni'],t['kmin'],hot,len(t['scp']),t['nvz'],t['vz90'],dat(t['pu']),', '.join(t['par']) or None,
-        'samo IOS' if t['sios'] else ('DA' if t['ios'] else None),t.get('nod') or None]
+        'samo IOS' if t['sios'] else ('DA' if t['ios'] else None),t.get('nod') or None,
+        ', '.join(f'{g[0]} ({g[1]})' for g in t.get('gvz',[])) or None]
 R=[red(t) for t in TS]
-ws=wb.create_sheet('Tvrtke'); tab(ws,ZAG,R,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14])
+ws=wb.create_sheet('Tvrtke'); tab(ws,ZAG,R,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14,40])
 i=ZAG.index('Nedostaje izvještaj')
 ws=wb.create_sheet('Nedostaje izvještaj'); N=sorted([r for r in R if r[i]],key=lambda r:-r[11])
-tab(ws,ZAG,N,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14])
+tab(ws,ZAG,N,[14,42,7,9,36,22,16,9,34,7,26,9,9,10,10,26,11,11,11,11,11,30,9,10,24,9,8,10,12,16,9,14,40])
 # --- Vozila (jedan red po vozilu; stupci se čitaju po nazivu iz D['vstupci'], pa novi stupac u pripremi ne pomiče postojeće)
 VS={n:i for i,n in enumerate(D['vstupci'])}
 def vp(v,n): return v[VS[n]] if n in VS and VS[n]<len(v) and v[VS[n]] not in ('',None) else None
