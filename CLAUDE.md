@@ -64,6 +64,7 @@ Jezik rada: hrvatski.
 - `dt_dashboard.py dt_podaci.json dt_predlozak.html index.html` – HTML dashboard „DT pregled tvrtki”.
 - `dt_dnevno.ps1` (`-BezPoruke`) – cijeli niz redom (pošta → priprema → tablica → dashboard) i prozor s porukom koliko je nespojeno.
 - `dt_chask_export.py [S1|S2] [izlaz.xlsx]` (`--provjera`) – sirovi izvoz s ChaSK admin portala u Excel (Tvrtke, Korisnici, Vozači, Uređaji; samo čitanje, ista spremljena prijava). Bez argumenata radi oba servera u `ChaSK_export_S1/S2_GGGG-MM-DD.xlsx` (oko 2 min). Zamjena za skriptu koje u skillu `chask-export` od 8. 12. 2026. nema.
+- `dt_chask_prijave.py [--dana 5] [izlaz.xlsx]` – prijave po tvrtki s ChaSK admin portala (Logovi → Login logovi i Aktivne sesije; samo čitanje, ista prijava): `ChaSK_prijave_S1_S2_GGGG-MM-DD.xlsx` s listovima Sažetak, Tvrtke (red po tvrtki i serveru), Samo odbijene, Prijave (svi zapisi) i Aktivne sesije. Login log ne nosi tvrtku pa se čita tvrtka po tvrtka (oko 3 min); zapisi korisnika izvan aktivnih tvrtki ostaju „bez tvrtke”.
 - `dt_objava_provjera.py` (`--objavljeno`) – provjera prije objave artefakta: log od danas i bez greške, `index.html` jednak predlošku s podacima, brojke nisu pale ispod 80 % zadnje objave; ispisuje datume izvještaja i označava stare.
 
 - `premjesti_git_iz_OneDrive.ps1` (`-Premjesti`) – jednokratno premješta `.git` iz OneDrivea u `C:\git\DT_ulaz.git` (radne datoteke ostaju ovdje). Bez parametra samo provjerava; prije premještanja pauzirati OneDrive i zatvoriti Claude sesije i VS Code.
