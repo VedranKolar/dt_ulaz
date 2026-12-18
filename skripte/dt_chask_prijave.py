@@ -5,223 +5,435 @@
   python dt_chask_prijave.py [--dana 5] [izlaz.xlsx]
 
 Samo čitanje (GET), ista prijava kao dt_chask_export.py. Login log ne nosi tvrtku, pa se čita
-tvrtka po tvrtka (company_id). S1 i S2 se ne spajaju: tvrtka na oba servera su dva retka.
+tvrtka po tvrtka (company_id), i to cijeli log (portal ga čuva od 19. 9. 2026.) da se vidi tko je NOV:
+  nova tvrtka / novi korisnik = prva uspješna prijava u cijelom logu pada u traženo razdoblje.
+S1 i S2 se ne spajaju: tvrtka na oba servera su dva retka.
 Bez izlaza piše ChaSK_prijave_S1_S2_GGGG-MM-DD.xlsx u trenutnu mapu.
 """
 import collections
 import datetime
+import ipaddress
 import os
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dt_chask_export import CHASK, Portal  # noqa: E402
+from dt_chask_export import CHASK, USLUGE, Greska, Portal  # noqa: E402
 
 NAVY, CRVENA, SIVA = "172C56", "C12737", "F2F4F8"
 TIPOVI = ["app_login", "web_login", "connect", "activate", "mcp", "admin_login"]
+DANI = ["pon", "uto", "sri", "čet", "pet", "sub", "ned"]
 DRETVI = 8
+ZG = ZoneInfo("Europe/Zagreb")
+
+
+class PortalS(Portal):
+    """Portal koji se sam ponovno prijavi kad token istekne usred dugog čitanja (HTTP 401)."""
+    brava = threading.Lock()
+
+    def get(self, put, parametri=None):
+        for _ in range(3):
+            stari = self.token
+            try:
+                return super().get(put, parametri)
+            except Greska as g:
+                if getattr(g, "http", 0) != 401:
+                    raise
+            with self.brava:
+                if self.token == stari:
+                    self.login()
+        return super().get(put, parametri)
 
 
 def vrijeme(v):
     """login_at je lokalno vrijeme portala (Europe/Zagreb), bez zone."""
     try:
         return datetime.datetime.fromisoformat(str(v).replace(" ", "T")[:19])
-    except ValueError:
+    except (ValueError, TypeError):
         return None
 
 
-def server(kod, od, sada):
-    p = Portal(CHASK[kod])
+def kor_ime(l):
+    return l.get("user_name") or "ID:%s" % l.get("user_id")
+
+
+def server(kod, od, pret, sada):
+    """Čita cijeli login log po tvrtki i slaže brojke za razdoblje [od, sada] i prethodno [pret, od)."""
+    p = PortalS(CHASK[kod])
     p.login()
-    tvrtke = p.get("/admin/companies/enabled", {"lite": 1})["companies"]
-    par = {"date_from": od.strftime("%Y-%m-%d")}
+    tvrtke = p.get("/admin/companies/enabled")["companies"]
     gotovo = [0]
 
     def jedna(c):
-        r = p.sve("/admin/logs/login", "logs", {**par, "company_id": c["id"]})
+        r = {l["id"]: l for l in p.sve("/admin/logs/login", "logs", {"company_id": c["id"]})}
         gotovo[0] += 1
         if gotovo[0] % 200 == 0:
             print("  %s: %d / %d tvrtki" % (kod, gotovo[0], len(tvrtke)), flush=True)
-        return c, r
+        return c, list(r.values())
 
     with ThreadPoolExecutor(DRETVI) as ex:
         po_tvrtki = list(ex.map(jedna, tvrtke))
-    svi = p.sve("/admin/logs/login", "logs", par)
+
+    # zapisi bez tvrtke (administratori sustava, korisnici tvrtki koje nisu aktivne) - samo za razdoblje
+    vidjeno = {l["id"] for _, logs in po_tvrtki for l in logs}
+    svi = p.sve("/admin/logs/login", "logs", {"date_from": od.strftime("%Y-%m-%d")})
+    bez = [l for l in svi if l["id"] not in vidjeno and (vrijeme(l.get("login_at")) or sada) >= od]
     sesije = p.get("/admin/sessions").get("sessions") or []
 
-    u_roku = lambda l: (vrijeme(l.get("login_at")) or sada) >= od  # noqa: E731
-    zapisi, vidjeno = [], set()
+    T, zapisi, pocetak = collections.OrderedDict(), [], None
     for c, logs in po_tvrtki:
+        a = {"c": c, "ok": 0, "odb": 0, "tip": collections.Counter(), "kor": {}, "ip": set(), "dani": set(),
+             "prva_ikad": None, "prije": None, "pret_ok": 0, "pret_kor": set(), "ukupno_log": 0, "zadnja": None, "prva": None,
+             "razlozi": collections.Counter(), "zadnji_odb": None}
         for l in logs:
-            vidjeno.add(l["id"])
-            if u_roku(l):
+            v = vrijeme(l.get("login_at"))
+            if not v:
+                continue
+            pocetak = min(pocetak or v, v)
+            u_roku = v >= od
+            if u_roku:
                 zapisi.append((c["id"], c["name"], l))
-    for l in svi:  # administratori sustava i korisnici tvrtki koje nisu aktivne
-        if l["id"] not in vidjeno and u_roku(l):
-            zapisi.append((None, None, l))
-    naziv = {c["id"]: c["name"] for c in tvrtke}
-    print("%s: aktivnih tvrtki %d, zapisa u roku %d, aktivnih sesija %d" % (kod, len(tvrtke), len(zapisi), len(sesije)), flush=True)
-    return {"kod": kod, "tvrtki": len(tvrtke), "zapisi": zapisi, "sesije": sesije, "naziv": naziv}
+            if l.get("result") == "denied":
+                if u_roku:
+                    a["odb"] += 1
+                    a["razlozi"][l.get("denied_reason") or "odbijeno"] += 1
+                    a["zadnji_odb"] = max(a["zadnji_odb"] or v, v)
+                continue
+            a["ukupno_log"] += 1
+            a["prva_ikad"] = min(a["prva_ikad"] or v, v)
+            k = a["kor"].setdefault(l.get("user_id"), {"ime": kor_ime(l), "ok": 0, "tip": collections.Counter(), "prva_ikad": v,
+                                                       "prije": None, "prva": None, "zadnja": None, "ip": set(), "ver": None,
+                                                       "tip_prve": None})
+            if v <= k["prva_ikad"]:
+                k["prva_ikad"], k["tip_prve"] = v, l.get("login_type")
+            if u_roku:
+                a["ok"] += 1
+                a["tip"][l.get("login_type") or ""] += 1
+                a["dani"].add(v.date())
+                a["prva"], a["zadnja"] = min(a["prva"] or v, v), max(a["zadnja"] or v, v)
+                k["ok"] += 1
+                k["tip"][l.get("login_type") or ""] += 1
+                k["prva"] = min(k["prva"] or v, v)
+                if not k["zadnja"] or v >= k["zadnja"]:
+                    k["zadnja"] = v
+                    k["ver"] = l.get("app_version") or k["ver"]
+                if l.get("ip_address"):
+                    a["ip"].add(l["ip_address"])
+                    k["ip"].add(l["ip_address"])
+            else:
+                a["prije"] = max(a["prije"] or v, v)
+                k["prije"] = max(k["prije"] or v, v)
+                if v >= pret:
+                    a["pret_ok"] += 1
+                    a["pret_kor"].add(l.get("user_id"))
+        T[c["id"]] = a
+    for l in bez:
+        zapisi.append((None, None, l))
+
+    # role i datum otvaranja korisnika - samo za tvrtke s prijavom u razdoblju
+    def korisnici(cid):
+        try:
+            return cid, {u.get("user_id"): u for u in p.sve("/admin/users", "users", {"company_id": cid})}
+        except Exception:
+            return cid, {}
+    with ThreadPoolExecutor(DRETVI) as ex:
+        U = dict(ex.map(korisnici, [cid for cid, a in T.items() if a["ok"]]))
+
+    print("%s: aktivnih tvrtki %d, zapisa u razdoblju %d, log od %s, aktivnih sesija %d" % (
+        kod, len(tvrtke), len(zapisi), pocetak and pocetak.strftime("%d.%m.%Y"), len(sesije)), flush=True)
+    return {"kod": kod, "T": T, "U": U, "zapisi": zapisi, "sesije": sesije, "pocetak": pocetak,
+            "naziv": {c["id"]: c["name"] for c in tvrtke}}
 
 
-def sazmi(s):
-    """Red po tvrtki: brojači uspješnih prijava po tipu, korisnici, odbijene, prva i zadnja prijava."""
-    t = collections.OrderedDict()
-    for cid, ime, l in s["zapisi"]:
-        if cid is None:
-            continue
-        a = t.setdefault(cid, {"ime": ime, "ok": 0, "odb": 0, "kor": set(), "tip": collections.Counter(), "prva": None, "zadnja": None})
-        if l.get("result") == "denied":
-            a["odb"] += 1
-            continue
-        v = vrijeme(l.get("login_at"))
-        a["ok"] += 1
-        a["kor"].add(l.get("user_name") or "ID:%s" % l.get("user_id"))
-        a["tip"][l.get("login_type") or ""] += 1
-        if v:
-            a["prva"] = min(a["prva"] or v, v)
-            a["zadnja"] = max(a["zadnja"] or v, v)
-    return t
-
-
-def stil_lista(ws, zaglavlje, red=1, datumi=(), sirine=None):
+def stil_lista(ws, zaglavlje, datumi=(), sirine=None, red=1):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
+    sirine = {"Tvrtka": 42, "Korisnici": 70, **(sirine or {})}
     for i, h in enumerate(zaglavlje, 1):
         c = ws.cell(red, i)
         c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor=NAVY)
         c.alignment = Alignment(vertical="center", wrap_text=True)
         sl = get_column_letter(i)
-        if sirine and h in sirine:
+        if h in sirine:
             ws.column_dimensions[sl].width = sirine[h]
+        elif h in datumi:
+            ws.column_dimensions[sl].width = 17
         else:
-            n = max([len(str(h))] + [len(str(r[i - 1].value)) for r in ws.iter_rows(min_row=red + 1, max_row=min(ws.max_row, 1500))
-                                      if r[i - 1].value is not None])
-            ws.column_dimensions[sl].width = 17 if h in datumi else min(max(n + 2, 9), 55)
+            n = max([min(len(str(h)), 16)] + [len(str(r[i - 1].value)) for r in ws.iter_rows(min_row=red + 1, max_row=min(ws.max_row, 1500))
+                                             if r[i - 1].value is not None])
+            ws.column_dimensions[sl].width = min(max(n + 2, 9), 55)
         if h in datumi:
             for (c,) in ws.iter_rows(min_row=red + 1, min_col=i, max_col=i):
                 c.number_format = "DD.MM.YYYY HH:MM"
-    ws.row_dimensions[red].height = 30
+    ws.row_dimensions[red].height = 32
     ws.freeze_panes = ws.cell(red + 1, 1)
     ws.auto_filter.ref = "A%d:%s%d" % (red, get_column_letter(len(zaglavlje)), max(ws.max_row, red))
 
 
-def excel(serveri, od, sada, dana, izlaz):
+def usluge(c):
+    f = c.get("features") or {}
+    return ", ".join(n for k, n in USLUGE if f.get(k)) or None
+
+
+def excel(serveri, od, pret, sada, dana, izlaz):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     wb = Workbook()
     saz = wb.active
     saz.title = "Sažetak"
     saz.sheet_view.showGridLines = False
+    nova = lambda x: bool(x["prva_ikad"] and x["prva_ikad"] >= od)  # noqa: E731
+    dana_od = lambda a, b: (a - b).days if a and b else None  # noqa: E731
 
-    # Tvrtke
+    def tvrtke_roka(s):
+        return sorted(((cid, a) for cid, a in s["T"].items() if a["ok"]), key=lambda x: (-x[1]["ok"], x[1]["c"]["name"]))
+
+    # --- Tvrtke
     wt = wb.create_sheet("Tvrtke")
-    zt = ["Server", "ID tvrtke", "Tvrtka", "Uspješnih prijava", "Korisnika", "App (app_login)", "Web (web_login)",
-          "Mobitel – spajanje (connect)", "Aktivacija uređaja", "AI asistent (mcp)", "Admin", "Odbijenih pokušaja",
-          "Prva prijava", "Zadnja prijava", "Korisnici"]
+    zt = ["Server", "ID tvrtke", "Tvrtka", "Nova tvrtka", "Uspješnih prijava", "Korisnika prijavljeno", "Novih korisnika",
+          "Korisnika na portalu", "Vozača na portalu", "App (app_login)", "Web (web_login)", "Mobitel – spajanje (connect)",
+          "Aktivacija uređaja", "AI asistent (mcp)", "Admin", "Odbijenih pokušaja", "Dana s prijavom", "Različitih IP adresa",
+          "Prijava u prethodnom razdoblju", "Promjena", "Prva prijava u razdoblju", "Zadnja prijava", "Prethodna prijava (prije razdoblja)",
+          "Dana pauze prije", "Prva prijava u logu", "ChaSK uključen", "Usluge", "Korisnici"]
     wt.append(zt)
-    sazeci = {}
     for s in serveri:
-        t = sazeci[s["kod"]] = sazmi(s)
-        for cid, a in sorted(t.items(), key=lambda x: (-x[1]["ok"], x[1]["ime"])):
-            if not a["ok"]:
-                continue
-            wt.append([s["kod"], cid, a["ime"], a["ok"], len(a["kor"])] + [a["tip"].get(k, 0) or None for k in TIPOVI]
-                      + [a["odb"] or None, a["prva"], a["zadnja"], ", ".join(sorted(a["kor"], key=str.lower))])
-    stil_lista(wt, zt, datumi=("Prva prijava", "Zadnja prijava"), sirine={"Korisnici": 70, "Tvrtka": 42})
+        for cid, a in tvrtke_roka(s):
+            c = a["c"]
+            imena = sorted((k["ime"] + (" (novi)" if nova(k) else "") for k in a["kor"].values() if k["ok"]), key=str.lower)
+            wt.append([s["kod"], cid, c["name"], "DA" if nova(a) else None, a["ok"], sum(1 for k in a["kor"].values() if k["ok"]),
+                       sum(1 for k in a["kor"].values() if k["ok"] and nova(k)) or None, c.get("user_count"), c.get("driver_count")]
+                      + [a["tip"].get(k) or None for k in TIPOVI]
+                      + [a["odb"] or None, len(a["dani"]), len(a["ip"]) or None, a["pret_ok"] or None, a["ok"] - a["pret_ok"],
+                         a["prva"], a["zadnja"], a["prije"], dana_od(a["prva"], a["prije"]), a["prva_ikad"], vrijeme(c.get("enabled_at")),
+                         usluge(c), ", ".join(imena)])
+    dt = ("Prva prijava u razdoblju", "Zadnja prijava", "Prethodna prijava (prije razdoblja)", "Prva prijava u logu", "ChaSK uključen")
+    stil_lista(wt, zt, datumi=dt, sirine={"Usluge": 30})
 
-    # Samo odbijene (tvrtka pokušala, nijedna prijava nije prošla)
-    wn = wb.create_sheet("Samo odbijene")
-    zn = ["Server", "ID tvrtke", "Tvrtka", "Odbijenih pokušaja", "Razlozi", "Zadnji pokušaj"]
+    # --- Nove tvrtke
+    wn = wb.create_sheet("Nove tvrtke")
+    zn = ["Server", "ID tvrtke", "Tvrtka", "Prva prijava", "Tip prve prijave", "Prvi korisnik", "Uspješnih prijava", "Korisnika prijavljeno",
+          "Korisnika na portalu", "Vozača na portalu", "ChaSK uključen", "Dana od uključenja do prve prijave", "Usluge", "Korisnici"]
     wn.append(zn)
     for s in serveri:
-        for cid, a in sazeci[s["kod"]].items():
-            if a["ok"]:
+        for cid, a in sorted(tvrtke_roka(s), key=lambda x: x[1]["prva_ikad"]):
+            if not nova(a):
                 continue
-            odb = [l for c, _, l in s["zapisi"] if c == cid]
-            raz = collections.Counter(l.get("denied_reason") or "odbijeno" for l in odb)
-            wn.append([s["kod"], cid, a["ime"], len(odb), ", ".join("%s (%d)" % x for x in raz.most_common()),
-                       max(filter(None, (vrijeme(l.get("login_at")) for l in odb)), default=None)])
-    stil_lista(wn, zn, datumi=("Zadnji pokušaj",), sirine={"Tvrtka": 42, "Razlozi": 50})
+            c, prvi = a["c"], min((k for k in a["kor"].values() if k["ok"]), key=lambda k: k["prva_ikad"])
+            wn.append([s["kod"], cid, c["name"], a["prva_ikad"], prvi["tip_prve"], prvi["ime"], a["ok"], sum(1 for k in a["kor"].values() if k["ok"]),
+                       c.get("user_count"), c.get("driver_count"), vrijeme(c.get("enabled_at")), dana_od(a["prva_ikad"], vrijeme(c.get("enabled_at"))),
+                       usluge(c), ", ".join(sorted((k["ime"] for k in a["kor"].values() if k["ok"]), key=str.lower))])
+    stil_lista(wn, zn, datumi=("Prva prijava", "ChaSK uključen"), sirine={"Usluge": 30})
 
-    # Prijave (svi zapisi)
+    # --- Korisnici (svi u razdoblju) i Novi korisnici
+    wk, wnk = wb.create_sheet("Novi korisnici"), wb.create_sheet("Korisnici")
+    zk = ["Server", "ID tvrtke", "Tvrtka", "Nova tvrtka", "Korisnik", "Novi korisnik", "Rola", "Uspješnih prijava", "Tipovi prijave",
+          "Prva prijava u razdoblju", "Zadnja prijava", "Prethodna prijava (prije razdoblja)", "Dana pauze prije", "Prva prijava u logu",
+          "Tip prve prijave", "Korisnik otvoren", "Različitih IP adresa", "App verzija"]
+    wk.append(zk)
+    wnk.append(zk)
+    for s in serveri:
+        for cid, a in tvrtke_roka(s):
+            for uid, k in sorted(a["kor"].items(), key=lambda x: -x[1]["ok"]):
+                if not k["ok"]:
+                    continue
+                u = s["U"].get(cid, {}).get(uid) or {}
+                red = [s["kod"], cid, a["c"]["name"], "DA" if nova(a) else None, k["ime"], "DA" if nova(k) else None, u.get("role"), k["ok"],
+                       ", ".join("%s (%d)" % x for x in k["tip"].most_common()), k["prva"], k["zadnja"], k["prije"], dana_od(k["prva"], k["prije"]),
+                       k["prva_ikad"], k["tip_prve"], vrijeme(u.get("created_at")), len(k["ip"]) or None, k["ver"]]
+                wnk.append(red)
+                if nova(k):
+                    wk.append(red)
+    for w in (wk, wnk):
+        stil_lista(w, zk, datumi=("Prva prijava u razdoblju", "Zadnja prijava", "Prethodna prijava (prije razdoblja)", "Prva prijava u logu",
+                                  "Korisnik otvoren"), sirine={"Tipovi prijave": 34})
+
+    # --- Prestale se prijavljivati
+    wpr = wb.create_sheet("Prestale")
+    zpr = ["Server", "ID tvrtke", "Tvrtka", "Prijava u prethodnom razdoblju", "Korisnika u prethodnom razdoblju", "Zadnja prijava",
+           "Dana bez prijave", "Korisnika na portalu", "Vozača na portalu", "Usluge"]
+    wpr.append(zpr)
+    for s in serveri:
+        for cid, a in sorted(s["T"].items(), key=lambda x: -x[1]["pret_ok"]):
+            if a["ok"] or not a["pret_ok"]:
+                continue
+            c = a["c"]
+            wpr.append([s["kod"], cid, c["name"], a["pret_ok"], len(a["pret_kor"]), a["prije"], dana_od(sada, a["prije"]),
+                        c.get("user_count"), c.get("driver_count"), usluge(c)])
+    stil_lista(wpr, zpr, datumi=("Zadnja prijava",), sirine={"Usluge": 30})
+
+    # --- Bez prijave (aktivne tvrtke bez ijedne uspješne prijave u cijelom logu)
+    wb0 = wb.create_sheet("Nikad prijavljene")
+    z0 = ["Server", "ID tvrtke", "Tvrtka", "ChaSK uključen", "Dana od uključenja", "Korisnika na portalu", "Vozača na portalu", "Usluge"]
+    wb0.append(z0)
+    for s in serveri:
+        for cid, a in sorted(s["T"].items(), key=lambda x: str(x[1]["c"].get("enabled_at") or ""), reverse=True):
+            if a["ukupno_log"]:
+                continue
+            c = a["c"]
+            wb0.append([s["kod"], cid, c["name"], vrijeme(c.get("enabled_at")), dana_od(sada, vrijeme(c.get("enabled_at"))),
+                        c.get("user_count"), c.get("driver_count"), usluge(c)])
+    stil_lista(wb0, z0, datumi=("ChaSK uključen",), sirine={"Usluge": 30})
+
+    # --- Po danima
+    wd = wb.create_sheet("Po danima")
+    zd = ["Server", "Datum", "Dan", "Tvrtki", "Korisnika", "Uspješnih prijava", "Novih tvrtki", "Novih korisnika", "Odbijenih pokušaja"]
+    wd.append(zd)
+    for s in serveri:
+        d = collections.defaultdict(lambda: {"t": set(), "k": set(), "ok": 0, "odb": 0, "nt": 0, "nk": 0})
+        for cid, _, l in s["zapisi"]:
+            v = vrijeme(l.get("login_at"))
+            if cid is None or not v:
+                continue
+            x = d[v.date()]
+            if l.get("result") == "denied":
+                x["odb"] += 1
+            else:
+                x["ok"] += 1
+                x["t"].add(cid)
+                x["k"].add(l.get("user_id"))
+        for a in s["T"].values():
+            if a["ok"] and nova(a):
+                d[a["prva_ikad"].date()]["nt"] += 1
+            for k in a["kor"].values():
+                if k["ok"] and nova(k):
+                    d[k["prva_ikad"].date()]["nk"] += 1
+        for dan in sorted(d):
+            x = d[dan]
+            wd.append([s["kod"], dan, DANI[dan.weekday()], len(x["t"]), len(x["k"]), x["ok"], x["nt"] or None, x["nk"] or None, x["odb"] or None])
+    stil_lista(wd, zd)
+    for (c,) in wd.iter_rows(min_row=2, min_col=2, max_col=2):
+        c.number_format = "DD.MM.YYYY"
+    wd.column_dimensions["B"].width = 13
+
+    # --- IP adrese s više tvrtki
+    wip = wb.create_sheet("IP – više tvrtki")
+    zip_ = ["Server", "IP adresa", "Tvrtki", "Korisnika", "Uspješnih prijava", "Tvrtke"]
+    wip.append(zip_)
+    for s in serveri:
+        ip = collections.defaultdict(lambda: {"t": set(), "k": set(), "n": 0})
+        for cid, ime, l in s["zapisi"]:
+            if cid is None or l.get("result") == "denied" or not l.get("ip_address"):
+                continue
+            try:  # interna adresa servera (stari SkyTrack web ide preko nje) nije adresa klijenta
+                if ipaddress.ip_address(l["ip_address"]).is_private:
+                    continue
+            except ValueError:
+                pass
+            x = ip[l["ip_address"]]
+            x["t"].add(ime)
+            x["k"].add(l.get("user_id"))
+            x["n"] += 1
+        for adr, x in sorted(ip.items(), key=lambda y: -len(y[1]["t"])):
+            if len(x["t"]) > 1:
+                wip.append([s["kod"], adr, len(x["t"]), len(x["k"]), x["n"], ", ".join(sorted(x["t"]))[:3000]])
+    stil_lista(wip, zip_, sirine={"Tvrtke": 110})
+
+    # --- Samo odbijene
+    wo = wb.create_sheet("Samo odbijene")
+    zo = ["Server", "ID tvrtke", "Tvrtka", "Odbijenih pokušaja", "Razlozi", "Zadnji pokušaj"]
+    wo.append(zo)
+    for s in serveri:
+        for cid, a in s["T"].items():
+            if a["odb"] and not a["ok"]:
+                wo.append([s["kod"], cid, a["c"]["name"], a["odb"], ", ".join("%s (%d)" % x for x in a["razlozi"].most_common()), a["zadnji_odb"]])
+    stil_lista(wo, zo, datumi=("Zadnji pokušaj",), sirine={"Razlozi": 50})
+
+    # --- Prijave (svi zapisi razdoblja)
     wp = wb.create_sheet("Prijave")
     zp = ["Server", "ID zapisa", "ID tvrtke", "Tvrtka", "Korisnik", "Tip prijave", "Ishod", "Razlog odbijanja", "IP adresa",
-          "App verzija", "Uređaj", "Vrijeme"]
+          "App verzija", "Uređaj", "Vrijeme", "Dan", "Sat"]
     wp.append(zp)
+    crv = PatternFill("solid", fgColor="FDECEC")
     for s in serveri:
         for cid, ime, l in sorted(s["zapisi"], key=lambda x: str(x[2].get("login_at")), reverse=True):
-            wp.append([s["kod"], l.get("id"), cid, ime or "(bez tvrtke / tvrtka nije aktivna)", l.get("user_name") or "ID:%s" % l.get("user_id"),
-                       l.get("login_type"), "odbijeno" if l.get("result") == "denied" else "ok", l.get("denied_reason"),
-                       l.get("ip_address"), l.get("app_version"), (l.get("device_uuid") or "")[:12] or None, vrijeme(l.get("login_at"))])
-    stil_lista(wp, zp, datumi=("Vrijeme",), sirine={"Tvrtka": 42})
-    crv = PatternFill("solid", fgColor="FDECEC")
-    for r in wp.iter_rows(min_row=2):
-        if r[6].value == "odbijeno":
-            for c in r:
-                c.fill = crv
+            v = vrijeme(l.get("login_at"))
+            wp.append([s["kod"], l.get("id"), cid, ime or "(bez tvrtke / tvrtka nije aktivna)", kor_ime(l), l.get("login_type"),
+                       "odbijeno" if l.get("result") == "denied" else "ok", l.get("denied_reason"), l.get("ip_address"), l.get("app_version"),
+                       (l.get("device_uuid") or "")[:12] or None, v, v and DANI[v.weekday()], v and v.hour])
+            if l.get("result") == "denied":
+                for c in wp[wp.max_row]:
+                    c.fill = crv
+    stil_lista(wp, zp, datumi=("Vrijeme",))
 
-    # Aktivne sesije (stanje u trenutku izvoza)
+    # --- Aktivne sesije
     wss = wb.create_sheet("Aktivne sesije")
     zs = ["Server", "ID tvrtke", "Tvrtka", "Korisnik", "Rola", "Izvor", "Kreirano", "Vrijedi još (h)"]
     wss.append(zs)
     for s in serveri:
         for x in sorted(s["sesije"], key=lambda x: -(x.get("created_at") or 0)):
-            kad = datetime.datetime.fromtimestamp(x["created_at"], ZoneInfo("Europe/Zagreb")).replace(tzinfo=None, microsecond=0) if x.get("created_at") else None
+            kad = datetime.datetime.fromtimestamp(x["created_at"], ZG).replace(tzinfo=None, microsecond=0) if x.get("created_at") else None
             cid = x.get("user_group_id")
             wss.append([s["kod"], cid, s["naziv"].get(cid) or ("(administrator sustava)" if x.get("is_system_admin") else None),
                         x.get("user_name") or x.get("username"), x.get("role"),
                         "mobitel" if x.get("source") in ("mobile", "activate") else "web", kad, round((x.get("ttl") or 0) / 3600, 1)])
-    stil_lista(wss, zs, datumi=("Kreirano",), sirine={"Tvrtka": 42})
+    stil_lista(wss, zs, datumi=("Kreirano",))
 
-    # Sažetak
+    # --- Sažetak
+    f = "%d.%m.%Y %H:%M"
     saz["A1"] = "ChaSK – prijave po tvrtki (S1 i S2)"
     saz["A1"].font = Font(bold=True, size=16, color=NAVY)
-    saz["A2"] = "Razdoblje: %s – %s (zadnjih %d dana)   ·   Izvor: admin portal → Logovi → Login logovi i Aktivne sesije" % (
-        od.strftime("%d.%m.%Y %H:%M"), sada.strftime("%d.%m.%Y %H:%M"), dana)
-    saz["A2"].font = Font(color="555555")
-    zag = ["Pokazatelj"] + [s["kod"] for s in serveri]
-    for i, h in enumerate(zag, 1):
-        c = saz.cell(4, i, h)
+    saz["A2"] = "Razdoblje: %s – %s (zadnjih %d dana)   ·   Prethodno razdoblje: %s – %s" % (
+        od.strftime(f), sada.strftime(f), dana, pret.strftime(f), od.strftime(f))
+    saz["A3"] = "Izvor: admin portal → Logovi → Login logovi i Aktivne sesije   ·   Log na portalu počinje: " + ", ".join(
+        "%s %s" % (s["kod"], s["pocetak"].strftime("%d.%m.%Y")) for s in serveri if s["pocetak"])
+    saz["A2"].font = saz["A3"].font = Font(color="555555")
+    for i, h in enumerate(["Pokazatelj"] + [s["kod"] for s in serveri], 1):
+        c = saz.cell(5, i, h)
         c.font, c.fill, c.alignment = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor=NAVY), Alignment(horizontal="center" if i > 1 else "left")
 
-    def broj(s, f):
-        return sum(1 for z in s["zapisi"] if f(z))
-    ok = lambda z: z[2].get("result") != "denied"  # noqa: E731
-    redovi = [("Aktivnih tvrtki na portalu", lambda s: s["tvrtki"]),
-              ("Tvrtki s barem jednom uspješnom prijavom", lambda s: sum(1 for a in sazeci[s["kod"]].values() if a["ok"])),
-              ("Udio tvrtki koje su se prijavile", lambda s: sum(1 for a in sazeci[s["kod"]].values() if a["ok"]) / s["tvrtki"] if s["tvrtki"] else 0),
-              ("Tvrtki samo s odbijenim pokušajima", lambda s: sum(1 for a in sazeci[s["kod"]].values() if not a["ok"])),
-              ("Uspješnih prijava ukupno (tvrtke)", lambda s: broj(s, lambda z: z[0] is not None and ok(z))),
-              ("Različitih korisnika (tvrtke)", lambda s: sum(len(a["kor"]) for a in sazeci[s["kod"]].values()))]
-    redovi += [("   od toga %s" % k, (lambda k: lambda s: broj(s, lambda z: z[0] is not None and ok(z) and z[2].get("login_type") == k))(k)) for k in TIPOVI]
-    redovi += [("Odbijenih pokušaja (tvrtke)", lambda s: broj(s, lambda z: z[0] is not None and not ok(z))),
-               ("Zapisa bez tvrtke (administratori sustava, neaktivne tvrtke)", lambda s: broj(s, lambda z: z[0] is None)),
-               ("Aktivnih sesija u trenutku izvoza", lambda s: len(s["sesije"]))]
-    for i, (naz, f) in enumerate(redovi, 5):
+    def tv(s, uvjet):
+        return sum(1 for a in s["T"].values() if uvjet(a))
+
+    def ko(s, uvjet):
+        return sum(1 for a in s["T"].values() for k in a["kor"].values() if uvjet(k))
+    redovi = [("Aktivnih tvrtki na portalu", lambda s: len(s["T"]), ""),
+              ("Tvrtki s barem jednom uspješnom prijavom", lambda s: tv(s, lambda a: a["ok"]), "b"),
+              ("Udio tvrtki koje su se prijavile", lambda s: tv(s, lambda a: a["ok"]) / max(len(s["T"]), 1), "%"),
+              ("   u prethodnom razdoblju", lambda s: tv(s, lambda a: a["pret_ok"]), ""),
+              ("NOVE tvrtke (prva prijava u logu je u razdoblju)", lambda s: tv(s, lambda a: a["ok"] and nova(a)), "c"),
+              ("Tvrtke koje su se vratile nakon 30+ dana pauze", lambda s: tv(s, lambda a: a["ok"] and a["prije"] and (a["prva"] - a["prije"]).days >= 30), ""),
+              ("Tvrtke koje su se PRESTALE prijavljivati (bile u prethodnom razdoblju)", lambda s: tv(s, lambda a: not a["ok"] and a["pret_ok"]), ""),
+              ("Aktivne tvrtke bez ijedne prijave u cijelom logu", lambda s: tv(s, lambda a: not a["ukupno_log"]), ""),
+              ("Različitih korisnika s prijavom", lambda s: ko(s, lambda k: k["ok"]), "b"),
+              ("NOVI korisnici (prva prijava u logu je u razdoblju)", lambda s: ko(s, lambda k: k["ok"] and nova(k)), "c"),
+              ("   od toga u tvrtkama koje su već ranije imale prijave", lambda s: sum(
+                  1 for a in s["T"].values() if not nova(a) for k in a["kor"].values() if k["ok"] and nova(k)), ""),
+              ("Uspješnih prijava ukupno", lambda s: sum(a["ok"] for a in s["T"].values()), "b"),
+              ("   u prethodnom razdoblju", lambda s: sum(a["pret_ok"] for a in s["T"].values()), "")]
+    redovi += [("   od toga %s" % t, (lambda t: lambda s: sum(a["tip"].get(t, 0) for a in s["T"].values()))(t), "") for t in TIPOVI]
+    redovi += [("Odbijenih pokušaja", lambda s: sum(a["odb"] for a in s["T"].values()), ""),
+               ("Zapisa bez tvrtke (administratori sustava, neaktivne tvrtke)", lambda s: sum(1 for z in s["zapisi"] if z[0] is None), ""),
+               ("Aktivnih sesija u trenutku izvoza", lambda s: len(s["sesije"]), "")]
+    for i, (naz, fn, oz) in enumerate(redovi, 6):
         saz.cell(i, 1, naz)
         for j, s in enumerate(serveri, 2):
-            c = saz.cell(i, j, f(s))
+            c = saz.cell(i, j, fn(s))
             c.alignment = Alignment(horizontal="center")
-            if naz.startswith("Udio"):
+            if oz == "%":
                 c.number_format = "0.0%"
-        if i in (6, 7):
-            for j in range(1, len(serveri) + 2):
-                saz.cell(i, j).font = Font(bold=True, color=CRVENA if i == 6 else NAVY)
-        if i % 2 == 0:
-            for j in range(1, len(serveri) + 2):
-                saz.cell(i, j).fill = PatternFill("solid", fgColor=SIVA)
-    n = 5 + len(redovi) + 1
+        for j in range(1, len(serveri) + 2):
+            c = saz.cell(i, j)
+            if oz in ("b", "c"):
+                c.font = Font(bold=True, color=CRVENA if oz == "c" else NAVY)
+            if i % 2 == 0:
+                c.fill = PatternFill("solid", fgColor=SIVA)
+    n = 6 + len(redovi) + 1
     for k, tekst in enumerate([
+            "Nova tvrtka / novi korisnik: prva uspješna prijava u cijelom logu portala pada u razdoblje (prije toga nema nijedne od početka loga).",
             "S1 i S2 se ne spajaju: tvrtka koja je na oba servera ima po jedan redak za svaki server.",
             "Tvrtka = aktivna tvrtka na portalu; prijava se pripisuje tvrtki korisnika koji se prijavio.",
-            "connect = mobilna aplikacija se ponovno spojila (bez upisa lozinke); app_login = web aplikacija; web_login = stari SkyTrack web.",
+            "connect = mobilna aplikacija se ponovno spojila (bez upisa lozinke); app_login = web aplikacija; web_login = stari SkyTrack web;",
+            "activate = aktivacija novog uređaja (QR); mcp = AI asistent; admin_login = administracija.",
+            "IP – više tvrtki: ista IP adresa kod više tvrtki (knjigovodstveni servis, zajednički ured, mobilna mreža ili naša podrška).",
             "Vremena su lokalna (Europe/Zagreb), kako ih prikazuje portal."]):
         saz.cell(n + k, 1, tekst).font = Font(italic=True, color="555555")
-    saz.column_dimensions["A"].width = 62
+    saz.column_dimensions["A"].width = 70
     for j in range(2, len(serveri) + 2):
         saz.column_dimensions[chr(64 + j)].width = 14
+    wb._sheets.sort(key=lambda w: ["Sažetak", "Tvrtke", "Nove tvrtke", "Novi korisnici", "Korisnici", "Prestale", "Nikad prijavljene",
+                                   "Po danima", "IP – više tvrtki", "Samo odbijene", "Prijave", "Aktivne sesije"].index(w.title))
     wb.save(izlaz)
 
 
@@ -232,11 +444,12 @@ def main():
         i = arg.index("--dana")
         dana = int(arg[i + 1])
         del arg[i:i + 2]
-    sada = datetime.datetime.now(ZoneInfo("Europe/Zagreb")).replace(tzinfo=None, microsecond=0)
+    sada = datetime.datetime.now(ZG).replace(tzinfo=None, microsecond=0)
     od = sada - datetime.timedelta(days=dana)
+    pret = od - datetime.timedelta(days=dana)
     izlaz = arg[0] if arg else "ChaSK_prijave_S1_S2_%s.xlsx" % sada.strftime("%Y-%m-%d")
-    serveri = [server(k, od, sada) for k in ("S1", "S2")]
-    excel(serveri, od, sada, dana, izlaz)
+    serveri = [server(k, od, pret, sada) for k in ("S1", "S2")]
+    excel(serveri, od, pret, sada, dana, izlaz)
     print("Spremljeno:", izlaz)
 
 
