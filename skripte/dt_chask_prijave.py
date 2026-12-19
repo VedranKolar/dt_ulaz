@@ -9,7 +9,7 @@
   --sve             puna slika: cijeli log portala (izlaz ..._sve_GGGG-MM-DD.xlsx)
 
 Samo čitanje (GET), ista prijava kao dt_chask_export.py. Login log ne nosi tvrtku, pa se čita
-tvrtka po tvrtka (company_id), i to cijeli log (portal ga čuva od 19. 9. 2026.) da se vidi tko je NOV:
+tvrtka po tvrtka (company_id), i to cijeli log (portal čuva zadnjih 90 dana) da se vidi tko je NOV:
   nova tvrtka / novi korisnik = prva uspješna prijava u cijelom logu pada u traženo razdoblje.
 S1 i S2 se ne spajaju: tvrtka na oba servera su dva retka.
 Bez izlaza piše ChaSK_prijave_S1_S2_GGGG-MM-DD.xlsx u trenutnu mapu.
@@ -430,6 +430,7 @@ def excel(serveri, od, pret, sada, sve, izlaz):
     n = 6 + len(redovi) + 1
     for k, tekst in enumerate([
             "Nova tvrtka / novi korisnik: prva uspješna prijava u cijelom logu portala pada u razdoblje (prije toga nema nijedne od početka loga).",
+            "Portal čuva zadnjih 90 dana loga, pa „nova” znači: bez prijave u prethodnih 90 dana. Punu sliku (--sve) vrijedi sačuvati kao polazište.",
             "S1 i S2 se ne spajaju: tvrtka koja je na oba servera ima po jedan redak za svaki server.",
             "Tvrtka = aktivna tvrtka na portalu; prijava se pripisuje tvrtki korisnika koji se prijavio.",
             "connect = mobilna aplikacija se ponovno spojila (bez upisa lozinke); app_login = web aplikacija; web_login = stari SkyTrack web;",
