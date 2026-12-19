@@ -124,7 +124,8 @@ details.tv{margin-top:8px;font-size:12px}details.tv summary{cursor:pointer;color
     <div class="note" style="margin-top:auto;padding-top:14px">
       Nova tvrtka ili korisnik: prva prijava u logu portala pada u razdoblje. Portal čuva zadnjih 90 dana, pa „nova” znači bez prijave u prethodnih 90 dana.<br>
       Prestala: prijavljivala se u prethodnom jednako dugom razdoblju, a u ovom nije.<br>
-      S1 i S2 se ne spajaju; tvrtka na oba servera su dva retka.
+      S1 i S2 se ne spajaju; tvrtka na oba servera su dva retka.<br>
+      Vozila: broj vozila tvrtke na ChaSK portalu. Oznaka ≠ znači da Pregled postavki vozila ima drugačiji broj aktivnih vozila.
     </div>
   </aside>
   <main class="wrap">
@@ -156,12 +157,12 @@ const ST={nova:["Nova","p-nova"],akt:["Aktivna","p-akt"],prest:["Prestala","p-pr
 const kv=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
 
 // ---------- model: tvrtke i korisnici s prijavama po danu
-const C=D.C.map((r,i)=>({i,srv:r[0],id:r[1],naz:r[2],ukl:r[3],nk:r[4],nvz:r[5],usl:r[6],pak:r[7]&&Object.fromEntries(Object.entries(r[7]).map(([p,n])=>[p==="-"?"Bez paketa":p,n])),nv:r[8],odn:r[9],U:[],day:new Uint16Array(N),first:-1,last:-1,t:kv(r[2])}));
+const C=D.C.map((r,i)=>({i,srv:r[0],id:r[1],naz:r[2],ukl:r[3],nk:r[4],nvz:r[5],usl:r[6],pak:r[7]&&Object.fromEntries(Object.entries(r[7]).map(([p,n])=>[p,n])),nv:r[8],odn:r[9],nvp:r[10]==null?null:r[10],kako:r[11]||"",U:[],day:new Uint16Array(N),first:-1,last:-1,t:kv(r[2])}));
 const U=D.U.map(r=>{const u={c:C[r[0]],ime:r[1],mail:r[2],rola:r[3],otv:r[4],prva:r[5],zadnja:r[6],tipPrve:r[7],ver:r[8],dn:r[9],day:new Uint16Array(N),first:-1,last:-1};
   for(const x of r[9]){const d=x[0];if(d<0||d>=N)continue;let s=0;for(let k=1;k<x.length;k++)s+=x[k];u.day[d]+=s;u.c.day[d]+=s;if(u.first<0||d<u.first)u.first=d;if(d>u.last)u.last=d;}
   u.t=kv(u.ime+" "+u.mail);u.c.U.push(u);return u;});
 for(const c of C){for(const u of c.U){if(u.first>=0&&(c.first<0||u.first<c.first))c.first=u.first;if(u.last>c.last)c.last=u.last;}c.ut=c.U.map(u=>u.t).join(" ");
-  c.pt=c.pak?Object.entries(c.pak).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+" "+n).join(", ")||"bez aktivnih vozila":"";}
+  c.vz=c.nvp!=null?c.nvp:c.nv;c.pt=c.pak?Object.entries(c.pak).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+" "+n).join(", ")||"bez aktivnih vozila":"";}
 const PAK=[...new Set(C.flatMap(c=>c.pak?Object.keys(c.pak):[]))].sort();
 
 // ---------- filteri
@@ -258,12 +259,13 @@ function pregled(){const len=F.do-F.od+1,imaPret=F.od-len>=0;
   trake($("g4"),D.tipovi.map((t,j)=>({l:TIP[t]||t,v:tc[j],t:'<b>'+nf(tc[j])+'</b> · '+(uk?Math.round(100*tc[j]/uk):0)+' %'})).filter(r=>r.v).sort((a,b)=>b.v-a.v));
 }
 const STUPT=[["srv","Server"],["naz","Tvrtka"],["st","Status"],["pt","Paket"],["nv","Vozila",1],["ku","Korisnika",1],["n","Prijava",1],["first","Prva prijava"],["last","Zadnja prijava"]];
-function vrT(x,k){return k==="srv"?x.c.srv:k==="naz"?x.c.t:k==="st"?["nova","akt","prest","ran","nikad"].indexOf(x.st):k==="pt"?x.c.pt:k==="nv"?(x.c.nv==null?-1:x.c.nv):k==="first"?(x.c.first<0?1e9:x.c.first):k==="last"?x.c.last:x[k];}
-function listaTvrtki(poz){let R=L.filter(x=>poz?(x.st==="nikad"||x.st==="prest")&&(x.c.nv||0)>=F.minv:okStatus(x));
+function vrT(x,k){return k==="srv"?x.c.srv:k==="naz"?x.c.t:k==="st"?["nova","akt","prest","ran","nikad"].indexOf(x.st):k==="pt"?x.c.pt:k==="nv"?(x.c.vz==null?-1:x.c.vz):k==="first"?(x.c.first<0?1e9:x.c.first):k==="last"?x.c.last:x[k];}
+function listaTvrtki(poz){let R=L.filter(x=>poz?(x.st==="nikad"||x.st==="prest")&&(x.c.vz||0)>=F.minv:okStatus(x));
   if(F.prvi>=0&&!poz)R=R.filter(x=>x.c.first===F.prvi);
   const s=poz?{k:"nv",d:-1}:sortT;return R.sort((a,b)=>{const va=vrT(a,s.k),vb=vrT(b,s.k);return (va<vb?-1:va>vb?1:0)*s.d||a.c.t.localeCompare(b.c.t);});}
 function detalji(x){const us=x.c.U.slice().sort((a,b)=>sum(b.day,F.od,F.do)-sum(a.day,F.od,F.do));
   return '<div class="mut" style="margin-bottom:6px">ID '+x.c.id+' · ChaSK uključen '+dt(x.c.ukl)+' · na portalu '+nf(x.c.nk)+' korisnika i '+nf(x.c.nvz)+' vozača · usluge: '+esc(x.c.usl||"—")+(x.c.pt?' · paket: '+esc(x.c.pt):'')+'</div>'+
+    '<div class="mut" style="margin-bottom:6px">Vozila na portalu: <b>'+(x.c.nvp==null?"nije pročitano":nf(x.c.nvp))+'</b> · aktivnih vozila u Pregledu postavki vozila: <b>'+(x.c.nv==null?"nije spojeno":nf(x.c.nv))+'</b>'+(x.c.kako?' · spojeno po: '+esc(x.c.kako==="OIB"?"OIB-u":"nazivu"):'')+'</div>'+
     (us.length?'<div class="tw"><table><thead><tr><th>Korisnik</th><th>E-mail</th><th>Rola</th><th class="n">Prijava u razdoblju</th><th>Prva prijava u logu</th><th>Zadnja prijava</th><th>Način prve prijave</th></tr></thead><tbody>'+
       us.map(u=>'<tr><td>'+esc(u.ime)+(u.first>=F.od&&u.first<=F.do?' <span class="pill p-nova">novi</span>':'')+'</td><td>'+esc(u.mail)+'</td><td>'+esc(u.rola)+'</td><td class="n">'+nf(sum(u.day,F.od,F.do))+'</td><td>'+dt(u.prva)+'</td><td>'+dt(u.zadnja)+'</td><td>'+esc(TIP[u.tipPrve]||u.tipPrve)+'</td></tr>').join("")+'</tbody></table></div>'
       :'<div class="mut">Nitko se iz ove tvrtke nije prijavio u zadnjih 90 dana.</div>');}
@@ -272,7 +274,7 @@ function tvrtke(poz){const R=listaTvrtki(poz);
     (poz?'<label class="mut" for="f-minv">Najmanje vozila</label><select id="f-minv" class="tb">'+[0,1,5,10,20,50].map(v=>'<option value="'+v+'"'+(v===F.minv?' selected':'')+'>'+(v?v+"+":"sve")+'</option>').join("")+'</select>':'')+'</div>';
   h+='<div class="tw"><table id="tt"><thead><tr>'+STUPT.map(([k,l,n])=>'<th data-k="'+k+'"'+(n?' class="n"':'')+(!poz&&sortT.k===k?' aria-sort="'+(sortT.d>0?"ascending":"descending")+'"':'')+'>'+l+'</th>').join("")+'</tr></thead><tbody>';
   for(const x of R.slice(0,prikaz)){const c=x.c,[sl,sc]=ST[x.st];
-    h+='<tr class="r" data-i="'+c.i+'"><td><span class="srv '+c.srv+'">'+c.srv+'</span></td><td>'+esc(c.naz)+'</td><td><span class="pill '+sc+'">'+sl+'</span></td><td>'+(c.pak?esc(c.pt):'<span class="mut">nije spojeno</span>')+'</td><td class="n">'+(c.nv==null?"":nf(c.nv))+'</td><td class="n">'+nf(x.ku)+(x.kn?' <span class="mut">('+x.kn+' novih)</span>':'')+'</td><td class="n">'+nf(x.n)+'</td><td>'+(c.first<0?'':dmd(c.first))+'</td><td>'+(c.last<0?'':dmd(c.last))+'</td></tr>';
+    h+='<tr class="r" data-i="'+c.i+'"><td><span class="srv '+c.srv+'">'+c.srv+'</span></td><td>'+esc(c.naz)+'</td><td><span class="pill '+sc+'">'+sl+'</span></td><td>'+(c.pak?esc(c.pt):'<span class="mut">nije spojeno</span>')+'</td><td class="n">'+(c.vz==null?"":nf(c.vz))+(c.nv!=null&&c.nvp!=null&&c.nv!==c.nvp?' <span class="pill p-prest" title="Pregled postavki vozila: '+c.nv+' aktivnih, portal: '+c.nvp+'">≠ '+c.nv+'</span>':'')+'</td><td class="n">'+nf(x.ku)+(x.kn?' <span class="mut">('+x.kn+' novih)</span>':'')+'</td><td class="n">'+nf(x.n)+'</td><td>'+(c.first<0?'':dmd(c.first))+'</td><td>'+(c.last<0?'':dmd(c.last))+'</td></tr>';
     if(otvorena===c.i)h+='<tr class="det"><td colspan="'+STUPT.length+'">'+detalji(x)+'</td></tr>';}
   h+='</tbody></table></div>'+(R.length>prikaz?'<button class="tb more" id="jos" type="button">Prikaži još ('+nf(R.length-prikaz)+')</button>':'');
   $("main").innerHTML=h;
@@ -326,7 +328,7 @@ function crtaj(){izracun();const s=strana();
   else if(s==="tvrtke")zadnje=tvrtke(false).map(x=>["t",x]);
   else if(s==="pozornost")zadnje=tvrtke(true).map(x=>["t",x]);
   else zadnje=korisnici().map(x=>["k",x]);}
-function redT(x){return {Server:x.c.srv,"ID tvrtke":x.c.id,Tvrtka:x.c.naz,Status:ST[x.st][0],Paket:x.c.pt,"Aktivnih vozila":x.c.nv==null?"":x.c.nv,"Korisnika s prijavom":x.ku,"Novih korisnika":x.kn,"Prijava u razdoblju":x.n,"Prijava u prethodnom razdoblju":x.p,
+function redT(x){return {Server:x.c.srv,"ID tvrtke":x.c.id,Tvrtka:x.c.naz,Status:ST[x.st][0],Paket:x.c.pt,"Vozila na portalu":x.c.nvp==null?"":x.c.nvp,"Aktivnih vozila (SkyTrack)":x.c.nv==null?"":x.c.nv,"Spojeno po":x.c.kako,"Korisnika s prijavom":x.ku,"Novih korisnika":x.kn,"Prijava u razdoblju":x.n,"Prijava u prethodnom razdoblju":x.p,
   "Prva prijava u logu":x.c.first<0?"":iso(x.c.first),"Zadnja prijava":x.c.last<0?"":iso(x.c.last),"ChaSK uključen":x.c.ukl,"Korisnika na portalu":x.c.nk,"Vozača na portalu":x.c.nvz,Usluge:x.c.usl,
   Korisnici:x.c.U.filter(u=>sum(u.day,F.od,F.do)).map(u=>u.ime+(u.mail&&u.mail!==u.ime?" <"+u.mail+">":"")).join(", ")};}
 function redK(r){return {Server:r.c.srv,Tvrtka:r.c.naz,Korisnik:r.u.ime,"E-mail":r.u.mail,Rola:r.u.rola,Novi:r.novi?"DA":"","Prijava u razdoblju":r.n,"Prva prijava u logu":r.u.prva||"","Zadnja prijava":r.u.zadnja||"","Način prijave":nacin(r.u),"Korisnik otvoren":r.u.otv,"App verzija":r.u.ver};}

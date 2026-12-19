@@ -365,6 +365,8 @@ def glavno(mapa, danas):
     for v in voz:   # tvrtka = OIB + server (ista tvrtka na S1 i S2 su dvije stavke); bez OIB-a: OIB grupe ili sama grupa
         c = grp_oib.get((v["s"], norm(v["g"])))
         o = v["oib"] or (c.most_common(1)[0][0] if c else "")
+        # skladište (AA_STANJE) nikad nije dio tvrtke klijenta: jedan uređaj na stanju s upisanom tvrtkom inače cijelo skladište veže uz nju
+        if v["kat"] == "Skladište": o = ""
         v["o"] = o; v["k"] = f"{o}|{v['s']}" if o else f"G:{v['s']}:{norm(v['g'])}"
     # ---------- greške
     n = 0
