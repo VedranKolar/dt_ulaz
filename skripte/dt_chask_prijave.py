@@ -2,7 +2,11 @@
 # -*- coding: utf-8 -*-
 """Prijave po tvrtki s ChaSK admin portala (Logovi -> Login logovi i Aktivne sesije), S1 i S2.
 
-  python dt_chask_prijave.py [--dana 5] [izlaz.xlsx]
+  python dt_chask_prijave.py [--dana 5 | --od GGGG-MM-DD | --sve] [izlaz.xlsx]
+
+  --dana N          zadnjih N dana (N x 24 sata unatrag od sada); bez ičega 5
+  --od GGGG-MM-DD   od tog datuma u 00:00 do sada (npr. od zadnjeg pregleda)
+  --sve             puna slika: cijeli log portala (izlaz ..._sve_GGGG-MM-DD.xlsx)
 
 Samo čitanje (GET), ista prijava kao dt_chask_export.py. Login log ne nosi tvrtku, pa se čita
 tvrtka po tvrtka (company_id), i to cijeli log (portal ga čuva od 19. 9. 2026.) da se vidi tko je NOV:
@@ -177,7 +181,7 @@ def usluge(c):
     return ", ".join(n for k, n in USLUGE if f.get(k)) or None
 
 
-def excel(serveri, od, pret, sada, dana, izlaz):
+def excel(serveri, od, pret, sada, sve, izlaz):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     wb = Workbook()
@@ -374,8 +378,12 @@ def excel(serveri, od, pret, sada, dana, izlaz):
     f = "%d.%m.%Y %H:%M"
     saz["A1"] = "ChaSK – prijave po tvrtki (S1 i S2)"
     saz["A1"].font = Font(bold=True, size=16, color=NAVY)
-    saz["A2"] = "Razdoblje: %s – %s (zadnjih %d dana)   ·   Prethodno razdoblje: %s – %s" % (
-        od.strftime(f), sada.strftime(f), dana, pret.strftime(f), od.strftime(f))
+    if sve:
+        saz["A2"] = "Razdoblje: cijeli log portala do %s (puna slika – nema ranijeg razdoblja, pa su svi „novi”)" % sada.strftime(f)
+    else:
+        saz["A2"] = "Razdoblje: %s – %s (%s)   ·   Prethodno razdoblje: %s – %s" % (
+            od.strftime(f), sada.strftime(f), ("%.1f" % ((sada - od).total_seconds() / 86400)).replace(".0", "").replace(".", ",") + " dana",
+            pret.strftime(f), od.strftime(f))
     saz["A3"] = "Izvor: admin portal → Logovi → Login logovi i Aktivne sesije   ·   Log na portalu počinje: " + ", ".join(
         "%s %s" % (s["kod"], s["pocetak"].strftime("%d.%m.%Y")) for s in serveri if s["pocetak"])
     saz["A2"].font = saz["A3"].font = Font(color="555555")
@@ -439,17 +447,36 @@ def excel(serveri, od, pret, sada, dana, izlaz):
 
 def main():
     arg = sys.argv[1:]
-    dana = 5
-    if "--dana" in arg:
-        i = arg.index("--dana")
-        dana = int(arg[i + 1])
+    def opcija(ime):
+        if ime not in arg:
+            return None
+        i = arg.index(ime)
+        if i + 1 >= len(arg):
+            raise SystemExit("Uz %s treba vrijednost" % ime)
+        v = arg[i + 1]
         del arg[i:i + 2]
+        return v
+    dana, od_txt, sve = opcija("--dana"), opcija("--od"), "--sve" in arg
+    if sve:
+        arg.remove("--sve")
+    if sum(bool(x) for x in (dana, od_txt, sve)) > 1:
+        raise SystemExit("Odaberi jedno: --dana N, --od GGGG-MM-DD ili --sve")
     sada = datetime.datetime.now(ZG).replace(tzinfo=None, microsecond=0)
-    od = sada - datetime.timedelta(days=dana)
-    pret = od - datetime.timedelta(days=dana)
-    izlaz = arg[0] if arg else "ChaSK_prijave_S1_S2_%s.xlsx" % sada.strftime("%Y-%m-%d")
+    if sve:
+        od = datetime.datetime(2000, 1, 1)
+    elif od_txt:
+        try:
+            od = datetime.datetime.strptime(od_txt, "%Y-%m-%d")
+        except ValueError:
+            raise SystemExit("Datum uz --od mora biti GGGG-MM-DD, npr. 2026-12-19")
+        if od >= sada:
+            raise SystemExit("Datum uz --od je u budućnosti")
+    else:
+        od = sada - datetime.timedelta(days=int(dana or 5))
+    pret = od - (sada - od)
+    izlaz = arg[0] if arg else "ChaSK_prijave_S1_S2_%s%s.xlsx" % ("sve_" if sve else "", sada.strftime("%Y-%m-%d"))
     serveri = [server(k, od, pret, sada) for k in ("S1", "S2")]
-    excel(serveri, od, pret, sada, dana, izlaz)
+    excel(serveri, od, pret, sada, sve, izlaz)
     print("Spremljeno:", izlaz)
 
 
