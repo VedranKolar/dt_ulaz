@@ -74,16 +74,24 @@ def server(kod, od, pret, sada):
 
     def jedna(c):
         r = {l["id"]: l for l in p.sve("/admin/logs/login", "logs", {"company_id": c["id"]})}
-        # broj vozila tvrtke kako ga pokazuje portal (Vozila -> sve grupe); služi kao kontrola broja iz Pregleda postavki vozila
+        # grupe vozila i grupe vozača koje tvrtka (grupa korisnika) vidi na portalu, s brojem vozila / vozača po grupi.
+        # Tvrtka može imati i grupe vozila druge tvrtke, pa je broj vozila na portalu zbroj po svim njezinim grupama.
+        def grupe(tip, put, polje, gid, jid):
+            g = p.get("/admin/groups", {"type": tip, "company_id": c["id"]}).get("groups") or []
+            if not g:
+                return [], 0
+            r = p.get(put, {"gids": ",".join(str(x["id"]) for x in g)}).get(polje) or []
+            n = collections.Counter(x.get(gid) for x in r)
+            return [[x["name"], n.get(x["id"], 0)] for x in g], len({x.get(jid) for x in r})
         try:
-            g = p.get("/admin/groups", {"type": "C", "company_id": c["id"]}).get("groups") or []
-            nvp = len({v.get("CarID") for v in p.get("/admin/vehicles/groups-batch", {"gids": ",".join(str(x["id"]) for x in g)}).get("vehicles") or []}) if g else 0
+            gv, nvp = grupe("C", "/admin/vehicles/groups-batch", "vehicles", "CarGroupID", "CarID")
+            gd, _ = grupe("D", "/admin/drivers/groups-batch", "drivers", "DriverGroupID", "DriverID")
         except Exception:
-            nvp = None
+            gv, gd, nvp = None, None, None
         gotovo[0] += 1
         if gotovo[0] % 200 == 0:
             print("  %s: %d / %d tvrtki" % (kod, gotovo[0], len(tvrtke)), flush=True)
-        return c, list(r.values()), nvp
+        return c, list(r.values()), (nvp, gv, gd)
 
     with ThreadPoolExecutor(DRETVI) as ex:
         po_tvrtki = list(ex.map(jedna, tvrtke))
@@ -95,11 +103,11 @@ def server(kod, od, pret, sada):
     sesije = p.get("/admin/sessions").get("sessions") or []
 
     T, zapisi, pocetak = collections.OrderedDict(), [], None
-    for c, logs, nvp in po_tvrtki:
+    for c, logs, (nvp, gv, gd) in po_tvrtki:
         a = {"c": c, "ok": 0, "odb": 0, "tip": collections.Counter(), "kor": {}, "ip": set(), "dani": set(),
              "prva_ikad": None, "prije": None, "pret_ok": 0, "pret_kor": set(), "ukupno_log": 0, "zadnja": None, "prva": None,
              "razlozi": collections.Counter(), "zadnji_odb": None,
-             "odn": collections.Counter(), "dt": None, "nvp": nvp}
+             "odn": collections.Counter(), "dt": None, "nvp": nvp, "gv": gv, "gd": gd}
         for l in logs:
             v = vrijeme(l.get("login_at"))
             if not v:
@@ -191,7 +199,14 @@ def spoji_podatke(serveri, put):
             if v[ix["st"]] == "Aktivno" and not v[ix["oznaka"]] and not str(v[ix["g"]] or "").upper().startswith("AA_STANJE"):
                 pak[v[ix["p"]] if v[ix["p"]] not in (None, "", "-") else "Bez paketa"] += 1
         return dict(pak)
-    n_oib = n_naz = n_sve = 0
+    # grupa vozila u SkyTracku (isti server, točan naziv grupe) -> tvrtka kojoj pripada i paketi njezinih aktivnih vozila
+    GR = {}
+    for t in D["tvrtke"]:
+        for v in t.get("v") or []:
+            g = GR.setdefault((v[ix["s"]], P.norm(v[ix["g"]])), {"naz": t["naz"], "pak": collections.Counter()})
+            if v[ix["st"]] == "Aktivno" and not v[ix["oznaka"]] and not str(v[ix["g"]] or "").upper().startswith("AA_STANJE"):
+                g["pak"][v[ix["p"]] if v[ix["p"]] not in (None, "", "-") else "Bez paketa"] += 1
+    n_oib = n_naz = n_sve = n_gr = 0
     for s in serveri:
         for a in s["T"].values():
             n_sve += 1
@@ -204,14 +219,26 @@ def spoji_podatke(serveri, put):
                         t = stavke[next(iter(k))]
                     if k:
                         break
-            if t:
+            # grupe vozila s portala: svaka dobiva tvrtku i pakete iz SkyTracka; paket tvrtke = zbroj po njezinim grupama vozila
+            zb, nadjeno = collections.Counter(), 0
+            for g in a.get("gv") or []:
+                x = GR.get((s["kod"], P.norm(g[0])))
+                g += [sum(x["pak"].values()), x["naz"], ", ".join("%s %d" % y for y in sorted(x["pak"].items(), key=lambda y: -y[1])),
+                      P.norm3(x["naz"]) != P.norm3(a["c"]["name"])] if x else [None, None, None, False]
+                if x:
+                    zb.update(x["pak"]); nadjeno += 1
+            if nadjeno:
+                a["dt"] = {"pak": dict(zb), "nv": sum(zb.values()), "naz": t["naz"] if t else "", "ios": bool(t and t.get("sios")),
+                           "odl": bool(t and t.get("odl")), "kako": "grupe vozila"}
+                n_gr += 1
+            elif t:
                 pak = paketi(t)
                 a["dt"] = {"pak": pak, "nv": sum(pak.values()), "naz": t["naz"], "ios": bool(t.get("sios")), "odl": bool(t.get("odl")), "kako": kako}
                 n_oib, n_naz = n_oib + (kako == "OIB"), n_naz + (kako == "naziv")
     sp = [a for s in serveri for a in s["T"].values() if a.get("dt") and a.get("nvp") is not None]
     isto = sum(1 for a in sp if a["dt"]["nv"] == a["nvp"])
-    print("Spajanje s %s: %d od %d tvrtki s portala ima paket i vozila (po OIB-u %d, po nazivu %d)" % (
-        os.path.basename(put), n_oib + n_naz, n_sve, n_oib, n_naz), flush=True)
+    print("Spajanje s %s: %d od %d tvrtki s portala ima paket i vozila (po grupama vozila s portala %d, po OIB-u %d, po nazivu %d)" % (
+        os.path.basename(put), n_gr + n_oib + n_naz, n_sve, n_gr, n_oib, n_naz), flush=True)
     print("KONTROLA VOZILA: kod %d od %d spojenih tvrtki broj aktivnih vozila iz Pregleda postavki vozila jednak je broju vozila na portalu; "
           "razlika kod %d (list Kontrola vozila)" % (isto, len(sp), len(sp) - isto), flush=True)
 
@@ -237,7 +264,8 @@ def json_izvoz(serveri, sada, izlaz):
             ci = len(C)
             C.append([s["kod"], cid, c["name"], (c.get("enabled_at") or "")[:10], c.get("user_count") or 0, c.get("driver_count") or 0,
                       usluge(c) or "", d["pak"] if d else None, d["nv"] if d else None,
-                      sorted([di(x), n] for x, n in a["odn"].items() if x >= poc), a.get("nvp"), d["kako"] if d else None])
+                      sorted([di(x), n] for x, n in a["odn"].items() if x >= poc), a.get("nvp"), d["kako"] if d else None,
+                      a.get("gv"), a.get("gd")])
             for uid, k in a["kor"].items():
                 u = s["U"].get(cid, {}).get(uid) or {}
                 U.append([ci, u.get("name") or k["ime"], (u.get("email") or "").strip(), u.get("role") or "", (u.get("created_at") or "")[:10],
@@ -391,6 +419,19 @@ def excel(serveri, od, pret, sada, sve, izlaz):
             if d and a.get("nvp") is not None and d["nv"] != a["nvp"]:
                 wkv.append([s["kod"], cid, a["c"]["name"], a["c"].get("oib"), d["kako"], d["naz"], paket_txt(a), d["nv"], a["nvp"], d["nv"] - a["nvp"]])
     stil_lista(wkv, zkv, sirine={"Tvrtka na portalu": 42, "Tvrtka u SkyTracku": 42})
+
+    # --- Grupe: koje grupe vozila i grupe vozača tvrtka (grupa korisnika) ima na portalu
+    wg = wb.create_sheet("Grupe")
+    zg = ["Server", "ID tvrtke", "Tvrtka", "Vrsta grupe", "Grupa", "Na portalu (vozila / vozača)", "Aktivnih vozila (SkyTrack)", "Tvrtka u SkyTracku",
+          "Paket (aktivna vozila)", "Grupa druge tvrtke"]
+    wg.append(zg)
+    for s in serveri:
+        for cid, a in s["T"].items():
+            for g in a.get("gv") or []:
+                wg.append([s["kod"], cid, a["c"]["name"], "Grupa vozila", g[0], g[1]] + (g[2:5] if len(g) > 2 else [None, None, None]) + ["DA" if len(g) > 5 and g[5] else None])
+            for g in a.get("gd") or []:
+                wg.append([s["kod"], cid, a["c"]["name"], "Grupa vozača", g[0], g[1], None, None, None, None])
+    stil_lista(wg, zg, sirine={"Grupa": 42, "Tvrtka u SkyTracku": 42})
 
     # --- Po danima
     wd = wb.create_sheet("Po danima")
@@ -553,7 +594,7 @@ def excel(serveri, od, pret, sada, sve, izlaz):
     saz.column_dimensions["A"].width = 70
     for j in range(2, len(serveri) + 2):
         saz.column_dimensions[chr(64 + j)].width = 14
-    wb._sheets.sort(key=lambda w: ["Sažetak", "Tvrtke", "Nove tvrtke", "Novi korisnici", "Korisnici", "Prestale", "Nikad prijavljene", "Kontrola vozila",
+    wb._sheets.sort(key=lambda w: ["Sažetak", "Tvrtke", "Nove tvrtke", "Novi korisnici", "Korisnici", "Prestale", "Nikad prijavljene", "Kontrola vozila", "Grupe",
                                    "Po danima", "IP – više tvrtki", "Samo odbijene", "Prijave", "Aktivne sesije"].index(w.title))
     wb.save(izlaz)
 
