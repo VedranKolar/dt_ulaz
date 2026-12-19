@@ -7,6 +7,8 @@
   --dana N          zadnjih N dana (N x 24 sata unatrag od sada); bez ičega 5
   --od GGGG-MM-DD   od tog datuma u 00:00 do sada (npr. od zadnjeg pregleda)
   --sve             puna slika: cijeli log portala (izlaz ..._sve_GGGG-MM-DD.xlsx)
+  --podaci dt_podaci.json   uz tvrtku dodaje paket i broj aktivnih vozila (izlaz dt_priprema.py)
+  --json prijave.json       sažeti podaci cijelog loga za dashboard (dt_prijave_dashboard.py), bez IP adresa
 
 Samo čitanje (GET), ista prijava kao dt_chask_export.py. Login log ne nosi tvrtku, pa se čita
 tvrtka po tvrtka (company_id), i to cijeli log (portal čuva zadnjih 90 dana) da se vidi tko je NOV:
@@ -90,7 +92,8 @@ def server(kod, od, pret, sada):
     for c, logs in po_tvrtki:
         a = {"c": c, "ok": 0, "odb": 0, "tip": collections.Counter(), "kor": {}, "ip": set(), "dani": set(),
              "prva_ikad": None, "prije": None, "pret_ok": 0, "pret_kor": set(), "ukupno_log": 0, "zadnja": None, "prva": None,
-             "razlozi": collections.Counter(), "zadnji_odb": None}
+             "razlozi": collections.Counter(), "zadnji_odb": None,
+             "odn": collections.Counter(), "dt": None}
         for l in logs:
             v = vrijeme(l.get("login_at"))
             if not v:
@@ -100,6 +103,7 @@ def server(kod, od, pret, sada):
             if u_roku:
                 zapisi.append((c["id"], c["name"], l))
             if l.get("result") == "denied":
+                a["odn"][v.date()] += 1
                 if u_roku:
                     a["odb"] += 1
                     a["razlozi"][l.get("denied_reason") or "odbijeno"] += 1
@@ -109,7 +113,9 @@ def server(kod, od, pret, sada):
             a["prva_ikad"] = min(a["prva_ikad"] or v, v)
             k = a["kor"].setdefault(l.get("user_id"), {"ime": kor_ime(l), "ok": 0, "tip": collections.Counter(), "prva_ikad": v,
                                                        "prije": None, "prva": None, "zadnja": None, "ip": set(), "ver": None,
-                                                       "tip_prve": None})
+                                                       "tip_prve": None, "dn": {}, "zadnja_ikad": v})
+            k["dn"].setdefault(v.date(), collections.Counter())[l.get("login_type") or ""] += 1
+            k["zadnja_ikad"] = max(k["zadnja_ikad"], v)
             if v <= k["prva_ikad"]:
                 k["prva_ikad"], k["tip_prve"] = v, l.get("login_type")
             if u_roku:
@@ -136,14 +142,14 @@ def server(kod, od, pret, sada):
     for l in bez:
         zapisi.append((None, None, l))
 
-    # role i datum otvaranja korisnika - samo za tvrtke s prijavom u razdoblju
+    # role, e-mail i datum otvaranja korisnika - za tvrtke s barem jednom prijavom u logu
     def korisnici(cid):
         try:
             return cid, {u.get("user_id"): u for u in p.sve("/admin/users", "users", {"company_id": cid})}
         except Exception:
             return cid, {}
     with ThreadPoolExecutor(DRETVI) as ex:
-        U = dict(ex.map(korisnici, [cid for cid, a in T.items() if a["ok"]]))
+        U = dict(ex.map(korisnici, [cid for cid, a in T.items() if a["ukupno_log"]]))
 
     print("%s: aktivnih tvrtki %d, zapisa u razdoblju %d, log od %s, aktivnih sesija %d" % (
         kod, len(tvrtke), len(zapisi), pocetak and pocetak.strftime("%d.%m.%Y"), len(sesije)), flush=True)
@@ -151,10 +157,77 @@ def server(kod, od, pret, sada):
             "naziv": {c["id"]: c["name"] for c in tvrtke}}
 
 
+def spoji_podatke(serveri, put):
+    """Uz tvrtku s portala dodaje paket i broj aktivnih vozila iz dt_podaci.json (dt_priprema.py).
+    Samo isti server i samo jednoznačan naziv: točan, bez interpunkcije, bez pravnog oblika. Nema spajanja po sličnosti."""
+    import json
+    import dt_priprema as P
+    D = json.load(open(put, encoding="utf-8"))
+    razine = [collections.defaultdict(set) for _ in range(3)]
+    stavke = {}
+    for t in D["tvrtke"]:
+        if t.get("stanje"):
+            continue
+        stavke[t["k"]] = t
+        for n in [t["naz"], t["naz2"]] + list(t["grupe"]) + [g[0] for g in t.get("gvz") or []]:
+            for r, f in zip(razine, (P.norm, P.norm2, P.norm3)):
+                if f(n):
+                    r[(t["srv"][0], f(n))].add(t["k"])
+    n_ok = n_sve = 0
+    for s in serveri:
+        for a in s["T"].values():
+            n_sve += 1
+            for r, f in zip(razine, (P.norm, P.norm2, P.norm3)):
+                k = r.get((s["kod"], f(a["c"]["name"])), ()) if f(a["c"]["name"]) else ()
+                if len(k) == 1:
+                    t = stavke[next(iter(k))]
+                    a["dt"] = {"pak": dict(t.get("pak") or {}), "nv": t.get("nv") or 0, "naz": t["naz"], "ios": bool(t.get("sios")),
+                               "odl": bool(t.get("odl"))}
+                    n_ok += 1
+                    break
+                if len(k) > 1:
+                    break
+    print("Spajanje s %s: %d od %d tvrtki s portala ima paket i vozila" % (os.path.basename(put), n_ok, n_sve), flush=True)
+
+
+def paket_txt(a):
+    d = a.get("dt")
+    if not d:
+        return None
+    return ", ".join("%s %d" % x for x in sorted(d["pak"].items(), key=lambda x: -x[1])) or ("IOS" if d["ios"] else "bez aktivnih vozila")
+
+
+def json_izvoz(serveri, sada, izlaz):
+    """Sažeti podaci cijelog loga za dashboard (dt_prijave_predlozak.html): tvrtke, korisnici i prijave po danu.
+    Bez IP adresa. Tip prijave po danu: redom kao TIPOVI."""
+    import json
+    poc = min(s["pocetak"] for s in serveri if s["pocetak"]).date()
+    di = lambda d: (d - poc).days  # noqa: E731
+    f = lambda v: v.strftime("%Y-%m-%d %H:%M") if v else None  # noqa: E731
+    C, U = [], []
+    for s in serveri:
+        for cid, a in s["T"].items():
+            c, d = a["c"], a.get("dt")
+            ci = len(C)
+            C.append([s["kod"], cid, c["name"], (c.get("enabled_at") or "")[:10], c.get("user_count") or 0, c.get("driver_count") or 0,
+                      usluge(c) or "", d["pak"] if d else None, d["nv"] if d else None,
+                      sorted([di(x), n] for x, n in a["odn"].items() if x >= poc)])
+            for uid, k in a["kor"].items():
+                u = s["U"].get(cid, {}).get(uid) or {}
+                U.append([ci, u.get("name") or k["ime"], (u.get("email") or "").strip(), u.get("role") or "", (u.get("created_at") or "")[:10],
+                          f(k["prva_ikad"]), f(k["zadnja_ikad"]), k["tip_prve"] or "", k["ver"] or "",
+                          sorted([di(x)] + [n.get(t, 0) for t in TIPOVI] for x, n in k["dn"].items())])
+    D = {"gen": f(sada), "poc": poc.isoformat(), "dana": di(sada.date()) + 1, "tipovi": TIPOVI,
+         "srv": {s["kod"]: len(s["T"]) for s in serveri}, "spojeno": any(a.get("dt") for s in serveri for a in s["T"].values()),
+         "C": C, "U": U}
+    json.dump(D, open(izlaz, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print("Spremljeno: %s (%d tvrtki, %d korisnika, %.1f MB)" % (izlaz, len(C), len(U), os.path.getsize(izlaz) / 1e6), flush=True)
+
+
 def stil_lista(ws, zaglavlje, datumi=(), sirine=None, red=1):
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
-    sirine = {"Tvrtka": 42, "Korisnici": 70, **(sirine or {})}
+    sirine = {"Tvrtka": 42, "Korisnici": 70, "Paket (aktivna vozila)": 30, **(sirine or {})}
     for i, h in enumerate(zaglavlje, 1):
         c = ws.cell(red, i)
         c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor=NAVY)
@@ -200,7 +273,7 @@ def excel(serveri, od, pret, sada, sve, izlaz):
           "Korisnika na portalu", "Vozača na portalu", "App (app_login)", "Web (web_login)", "Mobitel – spajanje (connect)",
           "Aktivacija uređaja", "AI asistent (mcp)", "Admin", "Odbijenih pokušaja", "Dana s prijavom", "Različitih IP adresa",
           "Prijava u prethodnom razdoblju", "Promjena", "Prva prijava u razdoblju", "Zadnja prijava", "Prethodna prijava (prije razdoblja)",
-          "Dana pauze prije", "Prva prijava u logu", "ChaSK uključen", "Usluge", "Korisnici"]
+          "Dana pauze prije", "Prva prijava u logu", "ChaSK uključen", "Usluge", "Korisnici", "Paket (aktivna vozila)", "Aktivnih vozila"]
     wt.append(zt)
     for s in serveri:
         for cid, a in tvrtke_roka(s):
@@ -211,14 +284,14 @@ def excel(serveri, od, pret, sada, sve, izlaz):
                       + [a["tip"].get(k) or None for k in TIPOVI]
                       + [a["odb"] or None, len(a["dani"]), len(a["ip"]) or None, a["pret_ok"] or None, a["ok"] - a["pret_ok"],
                          a["prva"], a["zadnja"], a["prije"], dana_od(a["prva"], a["prije"]), a["prva_ikad"], vrijeme(c.get("enabled_at")),
-                         usluge(c), ", ".join(imena)])
+                         usluge(c), ", ".join(imena), paket_txt(a), (a.get("dt") or {}).get("nv")])
     dt = ("Prva prijava u razdoblju", "Zadnja prijava", "Prethodna prijava (prije razdoblja)", "Prva prijava u logu", "ChaSK uključen")
     stil_lista(wt, zt, datumi=dt, sirine={"Usluge": 30})
 
     # --- Nove tvrtke
     wn = wb.create_sheet("Nove tvrtke")
     zn = ["Server", "ID tvrtke", "Tvrtka", "Prva prijava", "Tip prve prijave", "Prvi korisnik", "Uspješnih prijava", "Korisnika prijavljeno",
-          "Korisnika na portalu", "Vozača na portalu", "ChaSK uključen", "Dana od uključenja do prve prijave", "Usluge", "Korisnici"]
+          "Korisnika na portalu", "Vozača na portalu", "ChaSK uključen", "Dana od uključenja do prve prijave", "Usluge", "Korisnici", "Paket (aktivna vozila)", "Aktivnih vozila"]
     wn.append(zn)
     for s in serveri:
         for cid, a in sorted(tvrtke_roka(s), key=lambda x: x[1]["prva_ikad"]):
@@ -227,7 +300,8 @@ def excel(serveri, od, pret, sada, sve, izlaz):
             c, prvi = a["c"], min((k for k in a["kor"].values() if k["ok"]), key=lambda k: k["prva_ikad"])
             wn.append([s["kod"], cid, c["name"], a["prva_ikad"], prvi["tip_prve"], prvi["ime"], a["ok"], sum(1 for k in a["kor"].values() if k["ok"]),
                        c.get("user_count"), c.get("driver_count"), vrijeme(c.get("enabled_at")), dana_od(a["prva_ikad"], vrijeme(c.get("enabled_at"))),
-                       usluge(c), ", ".join(sorted((k["ime"] for k in a["kor"].values() if k["ok"]), key=str.lower))])
+                       usluge(c), ", ".join(sorted((k["ime"] for k in a["kor"].values() if k["ok"]), key=str.lower)),
+                       paket_txt(a), (a.get("dt") or {}).get("nv")])
     stil_lista(wn, zn, datumi=("Prva prijava", "ChaSK uključen"), sirine={"Usluge": 30})
 
     # --- Korisnici (svi u razdoblju) i Novi korisnici
@@ -256,7 +330,7 @@ def excel(serveri, od, pret, sada, sve, izlaz):
     # --- Prestale se prijavljivati
     wpr = wb.create_sheet("Prestale")
     zpr = ["Server", "ID tvrtke", "Tvrtka", "Prijava u prethodnom razdoblju", "Korisnika u prethodnom razdoblju", "Zadnja prijava",
-           "Dana bez prijave", "Korisnika na portalu", "Vozača na portalu", "Usluge"]
+           "Dana bez prijave", "Korisnika na portalu", "Vozača na portalu", "Usluge", "Paket (aktivna vozila)", "Aktivnih vozila"]
     wpr.append(zpr)
     for s in serveri:
         for cid, a in sorted(s["T"].items(), key=lambda x: -x[1]["pret_ok"]):
@@ -264,12 +338,12 @@ def excel(serveri, od, pret, sada, sve, izlaz):
                 continue
             c = a["c"]
             wpr.append([s["kod"], cid, c["name"], a["pret_ok"], len(a["pret_kor"]), a["prije"], dana_od(sada, a["prije"]),
-                        c.get("user_count"), c.get("driver_count"), usluge(c)])
+                        c.get("user_count"), c.get("driver_count"), usluge(c), paket_txt(a), (a.get("dt") or {}).get("nv")])
     stil_lista(wpr, zpr, datumi=("Zadnja prijava",), sirine={"Usluge": 30})
 
     # --- Bez prijave (aktivne tvrtke bez ijedne uspješne prijave u cijelom logu)
     wb0 = wb.create_sheet("Nikad prijavljene")
-    z0 = ["Server", "ID tvrtke", "Tvrtka", "ChaSK uključen", "Dana od uključenja", "Korisnika na portalu", "Vozača na portalu", "Usluge"]
+    z0 = ["Server", "ID tvrtke", "Tvrtka", "ChaSK uključen", "Dana od uključenja", "Korisnika na portalu", "Vozača na portalu", "Usluge", "Paket (aktivna vozila)", "Aktivnih vozila"]
     wb0.append(z0)
     for s in serveri:
         for cid, a in sorted(s["T"].items(), key=lambda x: str(x[1]["c"].get("enabled_at") or ""), reverse=True):
@@ -277,7 +351,7 @@ def excel(serveri, od, pret, sada, sve, izlaz):
                 continue
             c = a["c"]
             wb0.append([s["kod"], cid, c["name"], vrijeme(c.get("enabled_at")), dana_od(sada, vrijeme(c.get("enabled_at"))),
-                        c.get("user_count"), c.get("driver_count"), usluge(c)])
+                        c.get("user_count"), c.get("driver_count"), usluge(c), paket_txt(a), (a.get("dt") or {}).get("nv")])
     stil_lista(wb0, z0, datumi=("ChaSK uključen",), sirine={"Usluge": 30})
 
     # --- Po danima
@@ -457,6 +531,7 @@ def main():
         v = arg[i + 1]
         del arg[i:i + 2]
         return v
+    podaci, json_put = opcija("--podaci"), opcija("--json")
     dana, od_txt, sve = opcija("--dana"), opcija("--od"), "--sve" in arg
     if sve:
         arg.remove("--sve")
@@ -477,7 +552,11 @@ def main():
     pret = od - (sada - od)
     izlaz = arg[0] if arg else "ChaSK_prijave_S1_S2_%s%s.xlsx" % ("sve_" if sve else "", sada.strftime("%Y-%m-%d"))
     serveri = [server(k, od, pret, sada) for k in ("S1", "S2")]
+    if podaci:
+        spoji_podatke(serveri, podaci)
     excel(serveri, od, pret, sada, sve, izlaz)
+    if json_put:
+        json_izvoz(serveri, sada, json_put)
     print("Spremljeno:", izlaz)
 
 

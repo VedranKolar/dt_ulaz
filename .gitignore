@@ -5,6 +5,7 @@
 arhiva/
 # kopija dashboarda za objavu artefakta (sadrži podatke o tvrtkama)
 /index.html
+/chask_prijave.html
 ~$*
 __pycache__/
 *.pyc

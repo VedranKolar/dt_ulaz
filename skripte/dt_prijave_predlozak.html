@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChaSK prijave</title>
+<meta name="claude:search" content="Pregled prijava tvrtki i korisnika na ChaSK portal po serveru: tko se prijavio u odabranom razdoblju, tko je nov, tko je prestao i tko se nikad nije prijavio. Lijevo su filteri za razdoblje, server, paket i tražilica, desno brojke, grafovi po danu i tablice tvrtki i korisnika. Tamna nadzorna ploča (dashboard).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{ /* jedna tamna tema kao „DT pregled tvrtki”; raspored: lijevo filteri, desno kartice (Pregled, Tvrtke, Korisnici, Pozornost) */
+  color-scheme:dark;
+  --bg:#0e1621; --panel:#162130; --panel2:#1c2a3c; --line:#2a3b52; --ink:#e6edf5; --mute:#8fa3ba;
+  --accent:#3d9bf0; --ok:#3fb984; --warn:#e3a53b; --bad:#ec5f67;
+  --s1:#338ced; --s2:#e76624; --nt:#00a888; --nk:#9887ef;   /* serije: S1, S2, nove tvrtke, novi korisnici */
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --disp:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--body)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:flex;align-items:flex-start}
+.side{flex:0 0 264px;position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px 14px 24px;display:flex;flex-direction:column;gap:6px}
+.side h1{font:600 18px/1.2 var(--disp);margin:0}
+.side .sub{color:var(--mute);font-size:12px;margin-bottom:4px}
+.side h4{font:600 12px/1.3 var(--disp);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:12px 0 2px}
+.side input,.side select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;width:100%}
+.side input[type=date]{color-scheme:dark}
+.side select{color:var(--ink);-webkit-text-fill-color:var(--ink);background-color:var(--bg);font-size:14px;min-height:34px}
+.side select option{color:var(--ink);background:var(--panel)}
+.side input#f-q{font-size:16px;padding:10px 12px;border:1.5px solid var(--accent);border-radius:8px;background:var(--panel2)}
+.side input#f-q::placeholder{color:var(--mute)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 4px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600}
+.dates{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center}
+.dates label{color:var(--mute);font-size:12px}
+.tb{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+.tb:hover{border-color:var(--accent)}
+.note{color:var(--mute);font-size:12px}
+.wrap{flex:1 1 auto;min-width:0;max-width:1500px;margin:0 auto;padding:0 16px 48px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;padding-top:10px;flex-wrap:wrap;align-items:flex-end}
+.tabs a{padding:8px 14px;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;font-weight:500}
+.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs .razd{margin-left:auto;color:var(--mute);font-size:12px;padding:8px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:12px;display:inline-flex;gap:4px;align-items:center}
+.chip button{all:unset;cursor:pointer;padding:0 6px;color:var(--mute);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.kpi:hover{border-color:var(--accent)}
+.kpi .l{color:var(--mute);font-size:12px}
+.kpi .v{font:600 30px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;color:var(--mute);min-height:17px}
+.kpi .d b{font-weight:600}.up{color:var(--ok)}.dn{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{font:600 14px/1.3 var(--body);margin:0 0 2px;text-wrap:balance}
+.card .hint{color:var(--mute);font-size:12px;margin-bottom:6px}
+.leg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin:2px 0 4px;flex-wrap:wrap}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg.ch{display:block;width:100%;height:auto;overflow:visible}
+svg.ch text{fill:var(--mute);font:11px var(--body);font-variant-numeric:tabular-nums}
+svg.ch .gl{stroke:var(--line);stroke-width:1}
+svg.ch .vik{fill:#fff;opacity:.035}
+svg.ch .xh{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
+svg.ch .hit{fill:transparent;cursor:pointer}
+.hb{display:grid;grid-template-columns:minmax(110px,170px) 1fr auto;gap:6px 10px;align-items:center;font-size:13px}
+.hb .tr{background:var(--bg);border-radius:4px;height:14px;position:relative;overflow:hidden}
+.hb .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:0 4px 4px 0}
+.hb .n{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.hb .n b{color:var(--ink);font-weight:600}
+.hb .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#0a1019;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;max-width:300px;box-shadow:0 6px 24px rgba(0,0,0,.5);display:none}
+#tip b{font-weight:600}#tip .r{display:flex;gap:10px;justify-content:space-between}#tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 8px}
+.bar .cnt{color:var(--mute);margin-right:auto}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--panel2);font:600 12px/1.3 var(--disp);letter-spacing:.03em;white-space:nowrap;cursor:pointer;user-select:none}
+th[aria-sort=ascending]::after{content:" ▲";color:var(--accent)}th[aria-sort=descending]::after{content:" ▼";color:var(--accent)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.r{cursor:pointer}tr.r:hover td{background:var(--panel2)}
+tr.det td{background:var(--bg);padding:10px 14px}
+tr.det table{font-size:12px}tr.det th{position:static;cursor:default}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid}
+.p-nova{color:var(--ok);border-color:var(--ok)}.p-akt{color:var(--accent);border-color:var(--accent)}
+.p-prest{color:var(--warn);border-color:var(--warn)}.p-nikad{color:var(--bad);border-color:var(--bad)}.p-ran{color:var(--mute);border-color:var(--line)}
+.srv{font:600 11px var(--disp);border-radius:4px;padding:1px 5px;color:#06121f}.srv.S1{background:var(--s1)}.srv.S2{background:var(--s2)}
+.mut{color:var(--mute)}
+details.tv{margin-top:8px;font-size:12px}details.tv summary{cursor:pointer;color:var(--mute)}
+.more{display:block;margin:10px auto;}
+@media (max-width:900px){.app{flex-direction:column}.side{position:static;height:auto;flex:none;width:100%;border-right:0;border-bottom:1px solid var(--line)}.grid{grid-template-columns:1fr}.tabs{position:static}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <h1>ChaSK prijave</h1>
+    <div class="sub" id="gen"></div>
+    <input id="f-q" type="search" placeholder="Tvrtka, korisnik ili e-mail" aria-label="Traži tvrtku, korisnika ili e-mail">
+    <h4>Razdoblje</h4>
+    <div class="seg" id="f-raz" role="group" aria-label="Razdoblje"></div>
+    <div class="dates">
+      <label for="f-od">od</label><input id="f-od" type="date">
+      <label for="f-do">do</label><input id="f-do" type="date">
+    </div>
+    <h4>Server</h4>
+    <div class="seg" id="f-srv" role="group" aria-label="Server"></div>
+    <h4>Paket</h4>
+    <select id="f-pak" aria-label="Paket"></select>
+    <h4>Status tvrtke</h4>
+    <select id="f-st" aria-label="Status tvrtke">
+      <option value="">Svi</option><option value="prij">S prijavom u razdoblju</option><option value="nova">Nova</option><option value="akt">Aktivna (od ranije)</option>
+      <option value="prest">Prestala</option><option value="ran">Bez prijave u razdoblju</option><option value="nikad">Nikad prijavljena</option>
+    </select>
+    <button class="tb" id="f-reset" type="button" style="margin-top:12px">Poništi filtere</button>
+    <button class="tb" id="f-dl" type="button" hidden>Preuzmi tablicu (Excel)</button>
+    <div class="note" id="dl-msg" role="status"></div>
+    <div class="note" style="margin-top:auto;padding-top:14px">
+      Nova tvrtka ili korisnik: prva prijava u logu portala pada u razdoblje. Portal čuva zadnjih 90 dana, pa „nova” znači bez prijave u prethodnih 90 dana.<br>
+      Prestala: prijavljivala se u prethodnom jednako dugom razdoblju, a u ovom nije.<br>
+      S1 i S2 se ne spajaju; tvrtka na oba servera su dva retka.
+    </div>
+  </aside>
+  <main class="wrap">
+    <nav class="tabs" id="tabs">
+      <a href="#pregled">Pregled</a><a href="#tvrtke">Tvrtke</a><a href="#korisnici">Korisnici</a><a href="#pozornost">Pozornost</a>
+      <span class="razd" id="razd"></span>
+    </nav>
+    <div class="chips" id="chips"></div>
+    <div id="main"></div>
+  </main>
+</div>
+<div id="tip" role="tooltip"></div>
+<script>
+const D=__PODACI__;
+// ---------- pomoćno
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf=n=>Number(n).toLocaleString("hr-HR");
+const N=D.dana, P0=new Date(D.poc+"T00:00:00");
+const dan=i=>{const d=new Date(P0);d.setDate(d.getDate()+i);return d;};
+const iso=i=>{const d=dan(i);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const dm=i=>{const d=dan(i);return d.getDate()+"."+(d.getMonth()+1)+".";};
+const DT=["ned","pon","uto","sri","čet","pet","sub"];
+const dmd=i=>DT[dan(i).getDay()]+" "+dm(i);
+const idx=s=>Math.round((new Date(s+"T00:00:00")-P0)/864e5);
+const dt=s=>s?s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4)+"."+(s.length>10?" "+s.slice(11,16):""):"";
+const TIP={app_login:"Web aplikacija",web_login:"Stari SkyTrack web",connect:"Mobitel (spajanje)",activate:"Aktivacija uređaja",mcp:"AI asistent",admin_login:"Administracija"};
+const ST={nova:["Nova","p-nova"],akt:["Aktivna","p-akt"],prest:["Prestala","p-prest"],nikad:["Nikad prijavljena","p-nikad"],ran:["Bez prijave u razdoblju","p-ran"]};
+const kv=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
+
+// ---------- model: tvrtke i korisnici s prijavama po danu
+const C=D.C.map((r,i)=>({i,srv:r[0],id:r[1],naz:r[2],ukl:r[3],nk:r[4],nvz:r[5],usl:r[6],pak:r[7]&&Object.fromEntries(Object.entries(r[7]).map(([p,n])=>[p==="-"?"Bez paketa":p,n])),nv:r[8],odn:r[9],U:[],day:new Uint16Array(N),first:-1,last:-1,t:kv(r[2])}));
+const U=D.U.map(r=>{const u={c:C[r[0]],ime:r[1],mail:r[2],rola:r[3],otv:r[4],prva:r[5],zadnja:r[6],tipPrve:r[7],ver:r[8],dn:r[9],day:new Uint16Array(N),first:-1,last:-1};
+  for(const x of r[9]){const d=x[0];if(d<0||d>=N)continue;let s=0;for(let k=1;k<x.length;k++)s+=x[k];u.day[d]+=s;u.c.day[d]+=s;if(u.first<0||d<u.first)u.first=d;if(d>u.last)u.last=d;}
+  u.t=kv(u.ime+" "+u.mail);u.c.U.push(u);return u;});
+for(const c of C){for(const u of c.U){if(u.first>=0&&(c.first<0||u.first<c.first))c.first=u.first;if(u.last>c.last)c.last=u.last;}c.ut=c.U.map(u=>u.t).join(" ");
+  c.pt=c.pak?Object.entries(c.pak).sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+" "+n).join(", ")||"bez aktivnih vozila":"";}
+const PAK=[...new Set(C.flatMap(c=>c.pak?Object.keys(c.pak):[]))].sort();
+
+// ---------- filteri
+const F={od:Math.max(0,N-7),do:N-1,srv:"",pak:"",st:"",q:"",prvi:-1,novi:false,minv:0};
+let sortT={k:"n",d:-1}, sortK={k:"n",d:-1}, prikaz=150, otvorena=-1;
+const sum=(a,x,y)=>{let s=0;for(let i=Math.max(0,x);i<=y&&i<a.length;i++)s+=a[i];return s;};
+function stat(c){const len=F.do-F.od+1,n=sum(c.day,F.od,F.do),p=sum(c.day,F.od-len,F.od-1);
+  let ku=0,kn=0;for(const u of c.U){if(sum(u.day,F.od,F.do)){ku++;if(u.first>=F.od)kn++;}}
+  const st=c.first<0?"nikad":n?(c.first>=F.od?"nova":"akt"):p?"prest":"ran";
+  return {n,p,ku,kn,st};}
+function osnovni(){const q=kv(F.q.trim());
+  return C.filter(c=>(!F.srv||c.srv===F.srv)&&(!F.pak||(F.pak==="__ns"?!c.pak:c.pak&&F.pak in c.pak))&&(!q||c.t.includes(q)||c.ut.includes(q)));}
+function okStatus(s){return !F.st||(F.st==="prij"?s.n>0:s.st===F.st);}
+let L=[];           // filtrirane tvrtke sa statistikom razdoblja
+function izracun(){L=osnovni().map(c=>({c,...stat(c)}));}
+
+// ---------- grafovi (SVG)
+const tip=$("tip");
+function tipShow(e,html){tip.innerHTML=html;tip.style.display="block";const r=tip.getBoundingClientRect();
+  let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,y)+"px";}
+const tipHide=()=>{tip.style.display="none";};
+function lijepo(max){if(max<=4)return {m:Math.max(max,1),k:1};const p=Math.pow(10,Math.floor(Math.log10(max))),f=max/p,k=(f<=2?0.5:f<=5?1:2)*p;return {m:Math.ceil(max/k)*k,k};}
+function okvir(el,H,max){const W=Math.max(320,el.clientWidth),m={l:34,r:14,t:10,b:22},{m:ym,k}=lijepo(max);
+  const n=F.do-F.od+1,x0=m.l,w=W-m.l-m.r,h=H-m.t-m.b,bw=w/n,y=v=>m.t+h-(v/ym)*h;
+  let s='<svg class="ch" viewBox="0 0 '+W+' '+H+'" role="img">';
+  for(let i=0;i<n;i++){const g=dan(F.od+i).getDay();if(g===0||g===6)s+='<rect class="vik" x="'+(x0+i*bw)+'" y="'+m.t+'" width="'+bw+'" height="'+h+'"/>';}
+  for(let v=0;v<=ym+1e-9;v+=k)s+='<line class="gl" x1="'+x0+'" x2="'+(x0+w)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text x="'+(x0-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+nf(v)+'</text>';
+  const korak=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(w/62))));
+  for(let i=0;i<n;i+=korak)s+='<text x="'+(x0+i*bw+bw/2)+'" y="'+(H-5)+'" text-anchor="middle">'+dm(F.od+i)+'</text>';
+  return {s,W,H,m,n,x0,w,h,bw,y};}
+function hitovi(o,fn,klik){let s="";for(let i=0;i<o.n;i++)s+='<rect class="hit" data-i="'+i+'" x="'+(o.x0+i*o.bw)+'" y="'+o.m.t+'" width="'+o.bw+'" height="'+o.h+'"/>';
+  return {s,veza(svg){svg.querySelectorAll(".hit").forEach(r=>{const i=+r.dataset.i;
+    r.addEventListener("mousemove",e=>{const xh=svg.querySelector(".xh");if(xh){const x=o.x0+i*o.bw+o.bw/2;xh.setAttribute("x1",x);xh.setAttribute("x2",x);xh.style.display="";}tipShow(e,fn(i));});
+    r.addEventListener("mouseleave",()=>{const xh=svg.querySelector(".xh");if(xh)xh.style.display="none";tipHide();});
+    if(klik)r.addEventListener("click",()=>klik(i));});}};}
+function grafLinija(el,serije){const max=Math.max(1,...serije.flatMap(s=>s.v)),o=okvir(el,230,max);let s=o.s;
+  for(const se of serije){const pts=se.v.map((v,i)=>(o.x0+i*o.bw+o.bw/2).toFixed(1)+","+o.y(v).toFixed(1));
+    s+='<polyline fill="none" stroke="'+se.b+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="'+pts.join(" ")+'"/>';
+    if(o.n<=31)se.v.forEach((v,i)=>{s+='<circle cx="'+(o.x0+i*o.bw+o.bw/2)+'" cy="'+o.y(v)+'" r="3" fill="'+se.b+'" stroke="var(--panel)" stroke-width="1.5"/>';});
+    const li=se.v.length-1;s+='<circle cx="'+(o.x0+li*o.bw+o.bw/2)+'" cy="'+o.y(se.v[li])+'" r="4.5" fill="'+se.b+'" stroke="var(--panel)" stroke-width="2"/>';}
+  s+='<line class="xh" y1="'+o.m.t+'" y2="'+(o.m.t+o.h)+'" style="display:none"/>';
+  const h=hitovi(o,i=>'<b>'+dmd(F.od+i)+'</b>'+serije.map(se=>'<div class="r"><span><i style="background:'+se.b+'"></i>'+se.n+'</span><b>'+nf(se.v[i])+'</b></div>').join(""));
+  el.innerHTML=s+h.s+'</svg>';h.veza(el.querySelector("svg"));}
+function grafStupci(el,serije,klik){const max=Math.max(1,...serije.flatMap(s=>s.v)),o=okvir(el,210,max);let s=o.s;
+  const k=serije.length,sw=Math.min(26,Math.max(1.5,(o.bw-2*Math.min(4,o.bw*0.15)-(k-1)*2)/k)),pad=(o.bw-k*sw-(k-1)*2)/2;
+  serije.forEach((se,j)=>se.v.forEach((v,i)=>{if(!v)return;const x=o.x0+i*o.bw+pad+j*(sw+2),y=o.y(v),hh=o.m.t+o.h-y,r=Math.min(4,sw/2,hh);
+    s+='<path fill="'+se.b+'" d="M'+x+','+(y+hh)+'V'+(y+r)+'q0,-'+r+' '+r+',-'+r+'h'+(sw-2*r)+'q'+r+',0 '+r+','+r+'V'+(y+hh)+'z"/>';}));
+  const h=hitovi(o,i=>'<b>'+dmd(F.od+i)+'</b>'+serije.map(se=>'<div class="r"><span><i style="background:'+se.b+'"></i>'+se.n+'</span><b>'+nf(se.v[i])+'</b></div>').join("")+'<div class="mut">Klik: tko se prvi put prijavio taj dan</div>',klik);
+  el.innerHTML=s+h.s+'</svg>';h.veza(el.querySelector("svg"));}
+function trake(el,redovi,boja){const max=Math.max(1,...redovi.map(r=>r.v));
+  el.innerHTML='<div class="hb">'+redovi.map(r=>'<div class="lb" title="'+esc(r.l)+'">'+esc(r.l)+'</div><div class="tr"><i style="width:'+(100*r.v/(r.max||max)).toFixed(1)+'%;background:'+(boja||"var(--accent)")+'"></i></div><div class="n">'+r.t+'</div>').join("")+'</div>';}
+
+// ---------- prikazi
+function delta(a,b,obrnuto){if(b==null)return "";const d=a-b;if(!d)return "kao prethodno razdoblje";
+  const dobro=obrnuto?d<0:d>0;return '<b class="'+(dobro?"up":"dn")+'">'+(d>0?"+":"−")+nf(Math.abs(d))+'</b> prema prethodnom ('+nf(b)+')';}
+function pregled(){const len=F.do-F.od+1,imaPret=F.od-len>=0;
+  const prij=L.filter(x=>x.n>0),nove=L.filter(x=>x.st==="nova"),prest=L.filter(x=>x.st==="prest"),nikad=L.filter(x=>x.st==="nikad");
+  const nkor=L.reduce((a,x)=>a+x.kn,0);
+  let pPrij=null,pNove=null,pKor=null;
+  if(imaPret){pPrij=L.filter(x=>x.p>0).length;pNove=L.filter(x=>x.c.first>=F.od-len&&x.c.first<F.od).length;
+    pKor=L.reduce((a,x)=>a+x.c.U.filter(u=>u.first>=F.od-len&&u.first<F.od).length,0);}
+  const k=(l,v,d,akc)=>'<button class="kpi" type="button" data-a="'+akc+'"><span class="l">'+l+'</span><span class="v">'+v+'</span><span class="d">'+d+'</span></button>';
+  let h='<div class="kpis">'+
+    k("Tvrtke s prijavom",nf(prij.length),(L.length?Math.round(1000*prij.length/L.length)/10+" % od "+nf(L.length):"")+(pPrij!=null?" · "+delta(prij.length,pPrij):""),"prij")+
+    k("Nove tvrtke",nf(nove.length),delta(nove.length,pNove),"nova")+
+    k("Novi korisnici",nf(nkor),delta(nkor,pKor),"novi")+
+    k("Prestale se prijavljivati",nf(prest.length),imaPret?"bile aktivne u prethodnom razdoblju":"nema prethodnog razdoblja u logu","prest")+
+    k("Nikad prijavljene",nf(nikad.length),L.length?Math.round(1000*nikad.length/L.length)/10+" % aktivnih tvrtki":"","nikad")+'</div>';
+  h+='<div class="grid">'+
+    '<div class="card wide"><h3>Tvrtke s prijavom po danu</h3><div class="hint">Broj različitih tvrtki s barem jednom uspješnom prijavom. Sivo su subota i nedjelja.</div><div class="leg" id="leg1"></div><div id="g1"></div><details class="tv"><summary>Tablica po danima</summary><div id="t1"></div></details></div>'+
+    '<div class="card wide"><h3>Prve prijave po danu</h3><div class="hint">Tvrtke i korisnici kojima je to prva prijava u logu portala.</div><div class="leg"><span><i style="background:var(--nt)"></i>Nove tvrtke</span><span><i style="background:var(--nk)"></i>Novi korisnici</span></div><div id="g2"></div></div>'+
+    '<div class="card"><h3>Korištenje portala po paketu</h3><div class="hint">Udio tvrtki s tim paketom koje su se prijavile u razdoblju.</div><div id="g3"></div></div>'+
+    '<div class="card"><h3>Način prijave</h3><div class="hint">Uspješne prijave u razdoblju po načinu.</div><div id="g4"></div></div></div>';
+  $("main").innerHTML=h;
+  $("main").querySelectorAll(".kpi").forEach(b=>b.addEventListener("click",()=>{const a=b.dataset.a;
+    if(a==="novi"){F.novi=true;location.hash="korisnici";}else{F.st=a;$("f-st").value=a;location.hash="tvrtke";}crtaj();}));
+  // 1) tvrtke po danu, po serveru
+  const n=len,srv=F.srv?[F.srv]:["S1","S2"],boje={S1:"var(--s1)",S2:"var(--s2)"};
+  const ser=srv.map(s=>({n:s,b:boje[s],v:Array.from({length:n},(_,i)=>L.reduce((a,x)=>a+(x.c.srv===s&&x.c.day[F.od+i]?1:0),0))}));
+  $("leg1").innerHTML=ser.length>1?ser.map(s=>'<span><i style="background:'+s.b+'"></i>'+s.n+'</span>').join(""):"";
+  grafLinija($("g1"),ser);
+  $("t1").innerHTML='<div class="tw"><table><thead><tr><th>Dan</th>'+ser.map(s=>'<th class="n">'+s.n+'</th>').join("")+'</tr></thead><tbody>'+Array.from({length:n},(_,i)=>'<tr><td>'+dmd(F.od+i)+'</td>'+ser.map(s=>'<td class="n">'+nf(s.v[i])+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+  // 2) prve prijave
+  const vt=new Array(n).fill(0),vk=new Array(n).fill(0);
+  for(const x of L){if(x.c.first>=F.od&&x.c.first<=F.do)vt[x.c.first-F.od]++;for(const u of x.c.U)if(u.first>=F.od&&u.first<=F.do)vk[u.first-F.od]++;}
+  grafStupci($("g2"),[{n:"Nove tvrtke",b:"var(--nt)",v:vt},{n:"Novi korisnici",b:"var(--nk)",v:vk}],i=>{F.prvi=F.od+i;location.hash="korisnici";crtaj();});
+  // 3) po paketu
+  if(D.spojeno){const r=PAK.map(p=>{const s=L.filter(x=>x.c.pak&&p in x.c.pak),a=s.filter(x=>x.n>0).length;return {l:p,v:s.length?a/s.length:0,max:1,t:'<b>'+(s.length?Math.round(100*a/s.length):0)+' %</b> · '+nf(a)+' od '+nf(s.length),uk:s.length};}).filter(r=>r.uk);
+    r.length?trake($("g3"),r):$("g3").innerHTML='<div class="mut">Nema tvrtki s paketom u ovom izboru.</div>';}
+  else $("g3").innerHTML='<div class="mut">Paketi nisu učitani (skripta je pokrenuta bez --podaci).</div>';
+  // 4) način prijave
+  const tc=D.tipovi.map(()=>0);for(const x of L)for(const u of x.c.U)for(const d of u.dn)if(d[0]>=F.od&&d[0]<=F.do)for(let j=0;j<tc.length;j++)tc[j]+=d[j+1];
+  const uk=tc.reduce((a,b)=>a+b,0);
+  trake($("g4"),D.tipovi.map((t,j)=>({l:TIP[t]||t,v:tc[j],t:'<b>'+nf(tc[j])+'</b> · '+(uk?Math.round(100*tc[j]/uk):0)+' %'})).filter(r=>r.v).sort((a,b)=>b.v-a.v));
+}
+const STUPT=[["srv","Server"],["naz","Tvrtka"],["st","Status"],["pt","Paket"],["nv","Vozila",1],["ku","Korisnika",1],["n","Prijava",1],["first","Prva prijava"],["last","Zadnja prijava"]];
+function vrT(x,k){return k==="srv"?x.c.srv:k==="naz"?x.c.t:k==="st"?["nova","akt","prest","ran","nikad"].indexOf(x.st):k==="pt"?x.c.pt:k==="nv"?(x.c.nv==null?-1:x.c.nv):k==="first"?(x.c.first<0?1e9:x.c.first):k==="last"?x.c.last:x[k];}
+function listaTvrtki(poz){let R=L.filter(x=>poz?(x.st==="nikad"||x.st==="prest")&&(x.c.nv||0)>=F.minv:okStatus(x));
+  if(F.prvi>=0&&!poz)R=R.filter(x=>x.c.first===F.prvi);
+  const s=poz?{k:"nv",d:-1}:sortT;return R.sort((a,b)=>{const va=vrT(a,s.k),vb=vrT(b,s.k);return (va<vb?-1:va>vb?1:0)*s.d||a.c.t.localeCompare(b.c.t);});}
+function detalji(x){const us=x.c.U.slice().sort((a,b)=>sum(b.day,F.od,F.do)-sum(a.day,F.od,F.do));
+  return '<div class="mut" style="margin-bottom:6px">ID '+x.c.id+' · ChaSK uključen '+dt(x.c.ukl)+' · na portalu '+nf(x.c.nk)+' korisnika i '+nf(x.c.nvz)+' vozača · usluge: '+esc(x.c.usl||"—")+(x.c.pt?' · paket: '+esc(x.c.pt):'')+'</div>'+
+    (us.length?'<div class="tw"><table><thead><tr><th>Korisnik</th><th>E-mail</th><th>Rola</th><th class="n">Prijava u razdoblju</th><th>Prva prijava u logu</th><th>Zadnja prijava</th><th>Način prve prijave</th></tr></thead><tbody>'+
+      us.map(u=>'<tr><td>'+esc(u.ime)+(u.first>=F.od&&u.first<=F.do?' <span class="pill p-nova">novi</span>':'')+'</td><td>'+esc(u.mail)+'</td><td>'+esc(u.rola)+'</td><td class="n">'+nf(sum(u.day,F.od,F.do))+'</td><td>'+dt(u.prva)+'</td><td>'+dt(u.zadnja)+'</td><td>'+esc(TIP[u.tipPrve]||u.tipPrve)+'</td></tr>').join("")+'</tbody></table></div>'
+      :'<div class="mut">Nitko se iz ove tvrtke nije prijavio u zadnjih 90 dana.</div>');}
+function tvrtke(poz){const R=listaTvrtki(poz);
+  let h='<div class="bar"><span class="cnt">'+nf(R.length)+' tvrtki'+(poz?' koje se nikad nisu prijavile ili su prestale, najveće prve':'')+'</span>'+
+    (poz?'<label class="mut" for="f-minv">Najmanje vozila</label><select id="f-minv" class="tb">'+[0,1,5,10,20,50].map(v=>'<option value="'+v+'"'+(v===F.minv?' selected':'')+'>'+(v?v+"+":"sve")+'</option>').join("")+'</select>':'')+'</div>';
+  h+='<div class="tw"><table id="tt"><thead><tr>'+STUPT.map(([k,l,n])=>'<th data-k="'+k+'"'+(n?' class="n"':'')+(!poz&&sortT.k===k?' aria-sort="'+(sortT.d>0?"ascending":"descending")+'"':'')+'>'+l+'</th>').join("")+'</tr></thead><tbody>';
+  for(const x of R.slice(0,prikaz)){const c=x.c,[sl,sc]=ST[x.st];
+    h+='<tr class="r" data-i="'+c.i+'"><td><span class="srv '+c.srv+'">'+c.srv+'</span></td><td>'+esc(c.naz)+'</td><td><span class="pill '+sc+'">'+sl+'</span></td><td>'+(c.pak?esc(c.pt):'<span class="mut">nije spojeno</span>')+'</td><td class="n">'+(c.nv==null?"":nf(c.nv))+'</td><td class="n">'+nf(x.ku)+(x.kn?' <span class="mut">('+x.kn+' novih)</span>':'')+'</td><td class="n">'+nf(x.n)+'</td><td>'+(c.first<0?'':dmd(c.first))+'</td><td>'+(c.last<0?'':dmd(c.last))+'</td></tr>';
+    if(otvorena===c.i)h+='<tr class="det"><td colspan="'+STUPT.length+'">'+detalji(x)+'</td></tr>';}
+  h+='</tbody></table></div>'+(R.length>prikaz?'<button class="tb more" id="jos" type="button">Prikaži još ('+nf(R.length-prikaz)+')</button>':'');
+  $("main").innerHTML=h;
+  if(!poz)$("tt").querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{const k=th.dataset.k;sortT=sortT.k===k?{k,d:-sortT.d}:{k,d:["n","ku","nv","last"].includes(k)?-1:1};crtaj();}));
+  $("tt").querySelectorAll("tr.r").forEach(tr=>tr.addEventListener("click",()=>{const i=+tr.dataset.i;otvorena=otvorena===i?-1:i;crtaj();}));
+  if($("jos"))$("jos").addEventListener("click",()=>{prikaz+=300;crtaj();});
+  if($("f-minv"))$("f-minv").addEventListener("change",e=>{F.minv=+e.target.value;crtaj();});
+  return R;}
+const STUPK=[["srv","Server"],["tv","Tvrtka"],["ime","Korisnik"],["mail","E-mail"],["rola","Rola"],["n","Prijava",1],["first","Prva prijava u logu"],["last","Zadnja prijava"],["nac","Način prijave"]];
+function listaKorisnika(){const q=kv(F.q.trim()),R=[];
+  for(const x of L){if(!okStatus(x))continue;for(const u of x.c.U){const n=sum(u.day,F.od,F.do);if(!n)continue;
+    const novi=u.first>=F.od&&u.first<=F.do;if(F.novi&&!novi)continue;if(F.prvi>=0&&u.first!==F.prvi)continue;if(q&&!x.c.t.includes(q)&&!u.t.includes(q))continue;
+    R.push({u,c:x.c,n,novi});}}
+  const s=sortK,v=(r,k)=>k==="srv"?r.c.srv:k==="tv"?r.c.t:k==="ime"?kv(r.u.ime):k==="mail"?r.u.mail.toLowerCase():k==="rola"?r.u.rola:k==="first"?r.u.first:k==="last"?r.u.last:r.n;
+  return R.sort((a,b)=>{const va=v(a,s.k),vb=v(b,s.k);return (va<vb?-1:va>vb?1:0)*s.d||a.c.t.localeCompare(b.c.t);});}
+function nacin(u){const t=D.tipovi.map(()=>0);for(const d of u.dn)if(d[0]>=F.od&&d[0]<=F.do)for(let j=0;j<t.length;j++)t[j]+=d[j+1];
+  return D.tipovi.map((x,j)=>t[j]?(TIP[x]||x)+" "+t[j]:"").filter(Boolean).join(", ");}
+function korisnici(){const R=listaKorisnika();
+  let h='<div class="bar"><span class="cnt">'+nf(R.length)+' korisnika s prijavom u razdoblju</span><label><input type="checkbox" id="f-novi"'+(F.novi?" checked":"")+'> samo novi</label></div>';
+  h+='<div class="tw"><table id="tk"><thead><tr>'+STUPK.map(([k,l,n])=>'<th data-k="'+k+'"'+(n?' class="n"':'')+(sortK.k===k?' aria-sort="'+(sortK.d>0?"ascending":"descending")+'"':'')+'>'+l+'</th>').join("")+'</tr></thead><tbody>';
+  for(const r of R.slice(0,prikaz)){const u=r.u;
+    h+='<tr><td><span class="srv '+r.c.srv+'">'+r.c.srv+'</span></td><td>'+esc(r.c.naz)+(r.c.first>=F.od&&r.c.first<=F.do?' <span class="pill p-nova">nova tvrtka</span>':'')+'</td><td>'+esc(u.ime)+(r.novi?' <span class="pill p-nova">novi</span>':'')+'</td><td>'+esc(u.mail)+'</td><td>'+esc(u.rola)+'</td><td class="n">'+nf(r.n)+'</td><td>'+dt(u.prva)+'</td><td>'+dt(u.zadnja)+'</td><td class="mut">'+esc(nacin(u))+'</td></tr>';}
+  h+='</tbody></table></div>'+(R.length>prikaz?'<button class="tb more" id="jos" type="button">Prikaži još ('+nf(R.length-prikaz)+')</button>':'');
+  $("main").innerHTML=h;
+  $("tk").querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{const k=th.dataset.k;if(k==="nac")return;sortK=sortK.k===k?{k,d:-sortK.d}:{k,d:["n","last"].includes(k)?-1:1};crtaj();}));
+  $("f-novi").addEventListener("change",e=>{F.novi=e.target.checked;crtaj();});
+  if($("jos"))$("jos").addEventListener("click",()=>{prikaz+=300;crtaj();});
+  return R;}
+
+// ---------- okvir stranice
+const STR=["pregled","tvrtke","korisnici","pozornost"];
+const strana=()=>{const h=location.hash.slice(1);return STR.includes(h)?h:"pregled";};
+function chips(){const c=[];
+  if(F.q.trim())c.push(["Traži: "+F.q.trim(),()=>{F.q="";$("f-q").value="";}]);
+  if(F.srv)c.push(["Server "+F.srv,()=>{F.srv="";}]);
+  if(F.pak)c.push(["Paket: "+(F.pak==="__ns"?"nije spojeno":F.pak),()=>{F.pak="";$("f-pak").value="";}]);
+  if(F.st)c.push(["Status: "+$("f-st").selectedOptions[0].textContent,()=>{F.st="";$("f-st").value="";}]);
+  if(F.prvi>=0)c.push(["Prva prijava: "+dmd(F.prvi),()=>{F.prvi=-1;}]);
+  if(F.novi)c.push(["Samo novi korisnici",()=>{F.novi=false;}]);
+  $("chips").innerHTML=c.map((x,i)=>'<span class="chip">'+esc(x[0])+'<button type="button" data-i="'+i+'" aria-label="Makni filter">×</button></span>').join("");
+  $("chips").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{c[+b.dataset.i][1]();crtaj();}));}
+let zadnje=[];
+function crtaj(){izracun();const s=strana();
+  document.querySelectorAll("#tabs a").forEach(a=>a.getAttribute("href")==="#"+s?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  const len=F.do-F.od+1;$("razd").textContent=dmd(F.od)+" – "+dmd(F.do)+" ("+len+(len===1?" dan":" dana")+")";
+  $("f-od").value=iso(F.od);$("f-do").value=iso(F.do);
+  document.querySelectorAll("#f-raz button").forEach(b=>b.setAttribute("aria-pressed",String(F.do===N-1&&+b.dataset.n===len)));
+  document.querySelectorAll("#f-srv button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===F.srv)));
+  chips();
+  if(s==="pregled"){pregled();zadnje=listaTvrtki(false).map(x=>["t",x]);}
+  else if(s==="tvrtke")zadnje=tvrtke(false).map(x=>["t",x]);
+  else if(s==="pozornost")zadnje=tvrtke(true).map(x=>["t",x]);
+  else zadnje=korisnici().map(x=>["k",x]);}
+function redT(x){return {Server:x.c.srv,"ID tvrtke":x.c.id,Tvrtka:x.c.naz,Status:ST[x.st][0],Paket:x.c.pt,"Aktivnih vozila":x.c.nv==null?"":x.c.nv,"Korisnika s prijavom":x.ku,"Novih korisnika":x.kn,"Prijava u razdoblju":x.n,"Prijava u prethodnom razdoblju":x.p,
+  "Prva prijava u logu":x.c.first<0?"":iso(x.c.first),"Zadnja prijava":x.c.last<0?"":iso(x.c.last),"ChaSK uključen":x.c.ukl,"Korisnika na portalu":x.c.nk,"Vozača na portalu":x.c.nvz,Usluge:x.c.usl,
+  Korisnici:x.c.U.filter(u=>sum(u.day,F.od,F.do)).map(u=>u.ime+(u.mail&&u.mail!==u.ime?" <"+u.mail+">":"")).join(", ")};}
+function redK(r){return {Server:r.c.srv,Tvrtka:r.c.naz,Korisnik:r.u.ime,"E-mail":r.u.mail,Rola:r.u.rola,Novi:r.novi?"DA":"","Prijava u razdoblju":r.n,"Prva prijava u logu":r.u.prva||"","Zadnja prijava":r.u.zadnja||"","Način prijave":nacin(r.u),"Korisnik otvoren":r.u.otv,"App verzija":r.u.ver};}
+const redovi=()=>zadnje.map(([v,x])=>v==="t"?redT(x):redK(x));
+addEventListener("claude:export",e=>{try{e.detail.setRows("#main table",redovi());}catch(_){}});
+
+// ---------- kontrole
+$("gen").textContent="Podaci: "+dt(D.gen)+" · log od "+dt(D.poc);
+$("f-raz").innerHTML=[7,14,30,N].map((n,i)=>'<button type="button" data-n="'+Math.min(n,N)+'">'+(i===3?"Sve ("+N+")":n+" dana")+'</button>').join("");
+$("f-raz").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{const n=+b.dataset.n;F.do=N-1;F.od=Math.max(0,N-n);F.prvi=-1;crtaj();}));
+$("f-srv").innerHTML=[["","S1 i S2"],["S1","S1"],["S2","S2"]].map(([s,l])=>'<button type="button" data-s="'+s+'">'+l+'</button>').join("");
+$("f-srv").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{F.srv=b.dataset.s;crtaj();}));
+$("f-pak").innerHTML='<option value="">Svi paketi</option>'+PAK.map(p=>'<option>'+esc(p)+'</option>').join("")+(D.spojeno?'<option value="__ns">Nije spojeno s vozilima</option>':"");
+$("f-pak").addEventListener("change",e=>{F.pak=e.target.value;prikaz=150;crtaj();});
+$("f-st").addEventListener("change",e=>{F.st=e.target.value;prikaz=150;if(strana()==="pregled"||strana()==="pozornost")location.hash="tvrtke";crtaj();});
+$("f-od").min=$("f-do").min=iso(0);$("f-od").max=$("f-do").max=iso(N-1);
+function datum(){let a=idx($("f-od").value),b=idx($("f-do").value);if(isNaN(a)||isNaN(b))return;a=Math.min(N-1,Math.max(0,a));b=Math.min(N-1,Math.max(0,b));if(a>b)[a,b]=[b,a];F.od=a;F.do=b;F.prvi=-1;crtaj();}
+$("f-od").addEventListener("change",datum);$("f-do").addEventListener("change",datum);
+let tq;$("f-q").addEventListener("input",e=>{clearTimeout(tq);tq=setTimeout(()=>{F.q=e.target.value;prikaz=150;crtaj();},180);});
+$("f-reset").addEventListener("click",()=>{Object.assign(F,{od:Math.max(0,N-7),do:N-1,srv:"",pak:"",st:"",q:"",prvi:-1,novi:false,minv:0});$("f-q").value="";$("f-pak").value="";$("f-st").value="";prikaz=150;otvorena=-1;crtaj();});
+addEventListener("hashchange",()=>{prikaz=150;otvorena=-1;crtaj();scrollTo(0,0);});
+let tr_;addEventListener("resize",()=>{clearTimeout(tr_);tr_=setTimeout(()=>{if(strana()==="pregled")crtaj();},150);});
+
+// ---------- preuzimanje trenutne tablice kao .xlsx (bez vanjskih biblioteka: ZIP bez kompresije)
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}
+  return b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};})();
+function zip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  const u16=n=>[n&255,n>>>8&255],u32=n=>[n&255,n>>>8&255,n>>>16&255,n>>>24&255];
+  for(const [name,text] of files){const nb=enc.encode(name),db=enc.encode(text),crc=CRC(db);
+    const h=[0x50,0x4B,3,4,...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0)];
+    parts.push(new Uint8Array(h),nb,db);
+    cd.push(new Uint8Array([0x50,0x4B,1,2,...u16(20),...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+    off+=h.length+nb.length+db.length;}
+  const cs=cd.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts,...cd,new Uint8Array([0x50,0x4B,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cs),...u32(off),...u16(0)])]);}
+function xlsx(head,rows,ime){
+  const x=s=>String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const col=i=>{let s="";for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;};
+  const cell=(v,r,c,st)=>{const ref=col(c)+r;if(v===""||v==null)return "";
+    return typeof v==="number"?'<c r="'+ref+'" s="'+st+'"><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr" s="'+st+'"><is><t xml:space="preserve">'+x(v)+'</t></is></c>';};
+  const w=head.map((h,c)=>Math.min(60,Math.max(10,h.length+2,...rows.slice(0,300).map(r=>String(r[c]==null?"":r[c]).length+2))));
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+
+    '<cols>'+w.map((v,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+v+'" customWidth="1"/>').join("")+'</cols><sheetData>'+
+    '<row r="1" ht="30" customHeight="1">'+head.map((h,c)=>cell(h,1,c,1)).join("")+'</row>'+
+    rows.map((r,i)=>'<row r="'+(i+2)+'">'+r.map((v,c)=>cell(v,i+2,c,2)).join("")+'</row>').join("")+'</sheetData><autoFilter ref="A1:'+col(head.length-1)+(rows.length+1)+'"/></worksheet>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><color rgb="FF1F2937"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'+
+    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF172C56"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD9DCE3"/></bottom><diagonal/></border></borders>'+
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'+
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf></cellXfs></styleSheet>';
+  return zip([["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ["xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+ime+'" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ["xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ["xl/styles.xml",styles],["xl/worksheets/sheet1.xml",sheet]]);}
+let DL=null;const dlMsg=s=>{$("dl-msg").textContent=s;};
+if(window.claude&&typeof window.claude.use==="function")window.claude.use("downloads").then(d=>{DL=d;$("f-dl").hidden=!d;}).catch(()=>{});
+$("f-dl").addEventListener("click",async()=>{const R=redovi();if(!R.length){dlMsg("Nema redaka za preuzimanje.");return;}
+  if(!DL){dlMsg("Preuzimanje ovdje nije dostupno.");return;}
+  const b=$("f-dl"),kor=zadnje[0][0]==="k",head=Object.keys(R[0]);b.disabled=true;dlMsg("Pripremam "+nf(R.length)+" redaka…");
+  try{await DL.save({filename:"ChaSK_prijave_"+(kor?"korisnici_":"tvrtke_")+iso(F.od)+"_"+iso(F.do)+".xlsx",data:xlsx(head,R.map(r=>head.map(h=>r[h])),kor?"Korisnici":"Tvrtke")});dlMsg("Preuzeto: "+nf(R.length)+" redaka.");}
+  catch(e){const c=e&&e.code;dlMsg(c==="declined"?"Preuzimanje otkazano.":c==="rate_limited"?"Pričekaj trenutak pa pokušaj ponovno.":"Preuzimanje nije uspjelo"+(c?" ("+c+")":"")+".");}
+  finally{b.disabled=false;}});
+crtaj();
+</script>
+</body>
+</html>
